@@ -44,7 +44,7 @@ export function TicketCard({
   const items = ticket.items;
   const title = ticket.tableName
     ? `Table ${ticket.tableName}`
-    : ticket.orderType.replace("_", " ");
+    : `${ticket.orderType.replace("_", " ")}${ticket.orderNumber ? ` · ${ticket.orderNumber}` : ""}`;
   const isRush = ticket.priority === "RUSH";
 
   return (
@@ -143,7 +143,7 @@ export function TicketCard({
 
       <footer className="mt-1.5 flex flex-wrap items-center gap-1">
         {!history &&
-          (NEXT[ticket.status] || []).map(([s, label]) => (
+          (NEXT[ticket.status] || []).map(([s, label]) => [s, s === "SERVED" && ticket.orderType === "DELIVERY" ? "Delivered" : label]).map(([s, label]) => (
             <button
               key={s}
               type="button"

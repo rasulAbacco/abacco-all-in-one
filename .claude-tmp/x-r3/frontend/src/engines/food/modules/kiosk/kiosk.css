@@ -1,0 +1,117 @@
+/*
+ * Self-order (kiosk + table QR) motion and surfaces. Plain CSS so it ships only in the self-order chunk.
+ * Everything respects prefers-reduced-motion.
+ */
+
+/* ---------- Landing: drifting colour blobs ---------- */
+.ko-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  animation: ko-blob 18s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes ko-blob {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(8vw, -6vh) scale(1.15); }
+  100% { transform: translate(-6vw, 8vh) scale(0.95); }
+}
+
+/* ---------- Landing: endless columns of food photos ---------- */
+.ko-col { display: flex; flex-direction: column; gap: 1.25rem; will-change: transform; }
+.ko-col-up { animation: ko-up var(--ko-speed, 42s) linear infinite; }
+.ko-col-down { animation: ko-down var(--ko-speed, 48s) linear infinite; }
+@keyframes ko-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes ko-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+
+.ko-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2rem;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.55);
+  aspect-ratio: 4 / 5;
+  flex-shrink: 0;
+}
+.ko-tile img { width: 100%; height: 100%; object-fit: cover; animation: ko-kenburns 14s ease-in-out infinite alternate; }
+@keyframes ko-kenburns { from { transform: scale(1.02); } to { transform: scale(1.18) translate(-3%, -2%); } }
+
+/* Floating hero dish in the centre of the landing page */
+.ko-float { animation: ko-float 6s ease-in-out infinite; }
+@keyframes ko-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-18px) rotate(2deg); } }
+.ko-spin-slow { animation: ko-spin 40s linear infinite; }
+@keyframes ko-spin { to { transform: rotate(360deg); } }
+
+/* Hero cross-fade (one dish after another) */
+.ko-hero-img { animation: ko-hero-in 0.9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ko-hero-in { from { opacity: 0; transform: scale(0.85) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+
+/* Glass panel */
+.ko-glass {
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* Call to action: breathing glow + light sweep */
+.ko-cta { position: relative; overflow: hidden; animation: ko-breathe 2.4s ease-in-out infinite; }
+.ko-cta::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: ko-sweep 3.2s ease-in-out infinite;
+}
+@keyframes ko-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 50% { box-shadow: 0 0 0 22px transparent; } }
+@keyframes ko-sweep { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+/* Marquee of deals along the bottom */
+.ko-marquee { display: flex; width: max-content; animation: ko-marquee 30s linear infinite; }
+@keyframes ko-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ---------- Shared entrances ---------- */
+.ko-fade-up { animation: ko-fade-up 0.55s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ko-fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.ko-pop { animation: ko-pop 0.45s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes ko-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+.ko-sheet { animation: ko-sheet 0.35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ko-sheet { from { opacity: 0; transform: translateY(40px) scale(0.98); } to { opacity: 1; transform: none; } }
+.ko-bump { animation: ko-bump 0.5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ko-bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* Product card image zoom on press / hover */
+.ko-card img { transition: transform 0.6s cubic-bezier(.2,.8,.2,1); }
+.ko-card:hover img, .ko-card:active img { transform: scale(1.08); }
+
+/* ---------- Card payment: contactless rings ---------- */
+.ko-ring {
+  position: absolute; inset: 0;
+  border-radius: 9999px;
+  border: 3px solid var(--accent);
+  animation: ko-ring 2.4s cubic-bezier(.2,.6,.4,1) infinite;
+}
+.ko-ring:nth-child(2) { animation-delay: 0.8s; }
+.ko-ring:nth-child(3) { animation-delay: 1.6s; }
+@keyframes ko-ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
+.ko-card-tap { animation: ko-card-tap 2.4s ease-in-out infinite; }
+@keyframes ko-card-tap { 0%, 100% { transform: translate(60px, -40px) rotate(18deg); } 45%, 60% { transform: translate(0, 0) rotate(0); } }
+.ko-shake { animation: ko-shake 0.5s ease-in-out; }
+@keyframes ko-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
+/* ---------- Done: confetti + check ---------- */
+.ko-confetti { position: absolute; top: -5vh; width: 12px; height: 18px; border-radius: 3px; animation: ko-fall linear forwards; }
+@keyframes ko-fall { to { transform: translateY(115vh) rotate(720deg); opacity: 0.9; } }
+.ko-check path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: ko-draw 0.6s 0.25s ease-out forwards; }
+@keyframes ko-draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ko-blob, .ko-col-up, .ko-col-down, .ko-tile img, .ko-float, .ko-spin-slow, .ko-cta, .ko-cta::after, .ko-marquee,
+  .ko-ring, .ko-card-tap, .ko-confetti { animation: none !important; }
+  .ko-fade-up, .ko-pop, .ko-sheet, .ko-hero-img, .ko-bump, .ko-shake { animation-duration: 1ms !important; }
+}
+
+/* Slim scrollbars on the kiosk rails */
+.ko-scroll { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.4) transparent; }
+.ko-scroll::-webkit-scrollbar { width: 6px; }
+.ko-scroll::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.4); border-radius: 9999px; }

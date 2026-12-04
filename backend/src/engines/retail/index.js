@@ -1,7 +1,7 @@
 import { mount } from '../../api/v1/mount.js';
 import { registerProvisioningHook } from '../../core/businesses/provisioning.service.js';
 import { registerDashboardWidget } from '../../core/dashboard/dashboard.service.js';
-import { priceLabelRoutes, pickingRoutes, serviceJobRoutes, tradeInRoutes, produceRoutes, retailReportRoutes } from './retail.routes.js';
+import { priceLabelRoutes, pickingRoutes, marketplaceRoutes, serviceJobRoutes, tradeInRoutes, produceRoutes, retailReportRoutes } from './retail.routes.js';
 import { provisionRetail } from './retail.provisioning.js';
 import { RETAIL_DEMO } from './retail.demo.js';
 
@@ -11,6 +11,7 @@ export const retailEngine = {
   mount(v1) {
     mount(v1, '/retail/price-changes', priceLabelRoutes, { modules: ['priceLabels'] });
     mount(v1, '/retail/picking', pickingRoutes, { modules: ['picking'], sell: true });
+    mount(v1, '/retail/marketplace', marketplaceRoutes, { modules: ['picking'] });
     mount(v1, '/retail/service-jobs', serviceJobRoutes, { modules: ['serviceJobs'], sell: true });
     mount(v1, '/retail/trade-ins', tradeInRoutes, { modules: ['tradeIns'], sell: true });
     mount(v1, '/retail/produce', produceRoutes, { modules: ['produce'] });

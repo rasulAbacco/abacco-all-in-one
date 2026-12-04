@@ -15,19 +15,42 @@ function attachStock(products, levels) {
 
 function shapePosProduct(p, taxRates) {
   return {
-    id: p.id, kind: p.kind, name: p.name, kitchenName: p.kitchenName, categoryId: p.categoryId, sku: p.sku, shortCode: p.shortCode, barcode: p.barcode, plu: p.plu,
+    id: p.id, kind: p.kind, name: p.name, kitchenName: p.kitchenName, description: p.description ?? null, categoryId: p.categoryId, sku: p.sku, shortCode: p.shortCode, barcode: p.barcode, plu: p.plu,
     unit: p.unit, soldByWeight: p.soldByWeight, priceCents: p.priceCents, discountPercent: p.discountPercent, isQuickKey: p.isQuickKey, isAvailable: p.isAvailable,
     ageRestricted: p.ageRestricted, stationId: p.stationId, imageUrl: p.imageUrl, attributes: p.attributes, trackStock: p.trackStock, lowStockThreshold: p.lowStockThreshold, stock: p.stock,
     barcodes: (p.barcodes || []).map((b) => ({ code: b.code, variantId: b.variantId, packQty: b.packQty })),
     variants: (p.variants || []).map((v) => ({ id: v.id, name: v.name, sku: v.sku, barcode: v.barcode, priceCents: v.priceCents })),
     modifierGroups: (p.modifierGroups || []).map(({ group }) => ({ id: group.id, name: group.name, minSelect: group.minSelect, maxSelect: group.maxSelect, modifiers: group.modifiers.map((m) => ({ id: m.id, name: m.name, priceCents: m.priceCents })) })),
     taxRates: taxRates.get(p.id) || [],
+    // Combo contents (kind BUNDLE): what the combo includes, for menus and self-order screens.
+    bundleItems: (p.bundleItems || []).map((b) => ({ productId: b.productId, variantId: b.variantId ?? null, quantity: Number(b.quantity) })),
   };
 }
 
 async function writeVariants(tx, ctx, productId, variants) {
   for (const v of variants) await repo.createVariant(tx, ctx, productId, v);
 }
+
+/** Tax-group usage for Settings → Tax (public to the tax feature; it never reads catalog tables itself). */
+export const catalogTaxGroups = {
+  /** Map<groupId, { products, categories }> */
+  usage: async (tx, ctx) => {
+    const [p, c] = await Promise.all([
+      tx.product.groupBy({ by: ['taxGroupId'], where: { businessId: ctx.businessId, deletedAt: null, taxGroupId: { not: null } }, _count: true }),
+      tx.category.groupBy({ by: ['taxGroupId'], where: { businessId: ctx.businessId, deletedAt: null, taxGroupId: { not: null } }, _count: true }),
+    ]);
+    const out = new Map();
+    for (const r of p) out.set(r.taxGroupId, { products: r._count, categories: 0 });
+    for (const r of c) out.set(r.taxGroupId, { ...(out.get(r.taxGroupId) || { products: 0 }), categories: r._count });
+    return out;
+  },
+  /** Items and categories on `groupId` go back to the business default group. */
+  release: async (tx, ctx, groupId) => {
+    const products = await tx.product.updateMany({ where: { businessId: ctx.businessId, taxGroupId: groupId }, data: { taxGroupId: null } });
+    const categories = await tx.category.updateMany({ where: { businessId: ctx.businessId, taxGroupId: groupId }, data: { taxGroupId: null } });
+    return { products: products.count, categories: categories.count };
+  },
+};
 
 export const catalogService = {
   // ── categories ──

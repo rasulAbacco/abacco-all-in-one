@@ -9,7 +9,7 @@ describe('category form', () => {
   });
   it('builds the API body', () => {
     const v = categorySchema.parse({ name: 'Soups', color: '0ea5e9', sortOrder: '3', parentId: '' });
-    expect(toCategoryBody(v)).toEqual({ name: 'Soups', parentId: null, color: '#0EA5E9', sortOrder: 3, isActive: true });
+    expect(toCategoryBody(v)).toEqual({ name: 'Soups', parentId: null, color: '#0EA5E9', imageUrl: null, sortOrder: 3, isActive: true });
     expect(toCategoryForm(null, 5)).toMatchObject({ sortOrder: 5, isActive: true, color: '' });
   });
 });

@@ -7,6 +7,8 @@ import * as v from './ordering.validation.js';
 
 const p = validate({ params: v.orderParams });
 export const orderingRoutes = Router();
+// Table View cards: running takeaway / delivery / tab bills with their kitchen stage.
+orderingRoutes.get('/active', authorize('orders.order.view'), h(c.activeOrders));
 orderingRoutes.get('/:orderId/courses', authorize('orders.order.view'), p, h(c.courses));
 orderingRoutes.post('/:orderId/fire', authorize('orders.order.create'), p, validate({ body: v.fireBody }), h(c.fireCourse));
 orderingRoutes.post('/:orderId/repeat', authorize('orders.order.create'), p, validate({ body: v.repeatBody }), h(c.repeatRound));

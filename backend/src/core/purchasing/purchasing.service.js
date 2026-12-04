@@ -3,7 +3,7 @@ import { BusinessRuleError, ConflictError, NotFoundError } from '../../shared/er
 import { emitEvent } from '../../shared/events/outbox.js';
 import { nextNumber } from '../../shared/utils/numbers.js';
 import { writeAudit } from '../audit/audit.service.js';
-import { applyStockMovement, movementsForRefs } from '../inventory/inventory.service.js';
+import { applyStockMovement, inventoryService, movementsForRefs } from '../inventory/inventory.service.js';
 import { requirePermissionOrOverride } from '../roles-permissions/overrides.service.js';
 import { requireActiveSupplier } from '../vendors/vendors.service.js';
 import { lineAmounts, poTotals, receiveStatus, remainingQty, round3 } from './purchasing.calc.js';
@@ -107,6 +107,49 @@ export const purchasingService = {
     return { data: Object.fromEntries(rows.map((r) => [r.status, { count: r._count._all, totalCents: Number(r._sum.totalCents || 0) }])) };
   }),
   get: (ctx, id) => withTenant(ctx, async (tx) => ({ data: await detail(tx, ctx, id) })),
+
+  /**
+   * Reorder suggestions: stock-tracked items at or below their alert level (or the items given, e.g. from a shelf-gap
+   * audit), with what is already on order, a suggested quantity and the supplier they last came from.
+   */
+  reorderSuggestions: async (ctx, { productIds } = {}) => {
+    const levels = (await inventoryService.levels(ctx)).data;
+    const want = productIds?.length ? new Set(productIds) : null;
+    const rows = levels.filter((r) => (want ? want.has(r.productId) : r.status !== 'OK' && (r.lowStockThreshold > 0 || r.quantity <= 0)));
+    return withTenant(ctx, async (tx) => {
+      const ids = rows.map((r) => r.productId);
+      const [sources, onOrder] = await Promise.all([repo.lastSources(tx, ctx, ids), repo.onOrder(tx, ctx, ids)]);
+      const src = new Map(sources.map((x) => [x.productId, x]));
+      const ordered = new Map(onOrder.map((x) => [x.productId, Number(x.quantity)]));
+      const data = rows.map((r) => {
+        const already = ordered.get(r.productId) || 0;
+        // Bring stock back above the alert level: the item's reorder quantity, else twice the alert level (at least 1).
+        const target = r.reorderQty > 0 ? r.reorderQty : Math.max(1, r.lowStockThreshold * 2 - r.quantity);
+        const suggest = Math.max(0, round3(target - already));
+        const s0 = src.get(r.productId);
+        return { productId: r.productId, name: r.name, sku: r.sku, unit: r.unit, onHand: r.quantity, alertAt: r.lowStockThreshold, onOrder: already, suggestedQty: suggest, supplierId: s0?.supplierId ?? null, supplierName: s0?.supplierName ?? null, unitCostCents: Number(s0?.unitCostCents ?? r.costCents ?? 0), status: r.status };
+      }).sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name) : a.status === 'OUT' ? -1 : 1));
+      return { data };
+    });
+  },
+
+  /** Turns chosen reorder lines into draft purchase orders, one per supplier (approved and sent as usual). */
+  createReorder: (ctx, { lines }) => withTenant(ctx, async (tx) => {
+    const bySupplier = new Map();
+    for (const l of lines) bySupplier.set(l.supplierId, [...(bySupplier.get(l.supplierId) || []), l]);
+    const created = [];
+    for (const [supplierId, group] of bySupplier) {
+      await requireActiveSupplier(tx, ctx, supplierId);
+      const built = await buildLines(tx, ctx, group.map((l) => ({ productId: l.productId, quantity: l.quantity, unitCostCents: l.unitCostCents, taxRate: 0 })));
+      const totals = poTotals(built);
+      const number = await nextNumber(tx, ctx.businessId, 'purchase_order', 'PO');
+      const po = await repo.create(tx, ctx, { number, supplierId, reference: 'Reorder', notes: lines.length && group[0].note ? group[0].note : 'Created from low stock', ...totals, createdById: ctx.userId });
+      await repo.replaceLines(tx, ctx, po.id, built);
+      await writeAudit(tx, ctx, 'purchasing.po.created', { entity: 'purchase_order', entityId: po.id, after: { number, totalCents: totals.totalCents, lines: built.length, source: 'reorder' } });
+      created.push({ id: po.id, number, supplierId, lines: built.length, totalCents: totals.totalCents });
+    }
+    return { data: created };
+  }),
 
   create: (ctx, input) => withTenant(ctx, async (tx) => {
     await requireActiveSupplier(tx, ctx, input.supplierId);

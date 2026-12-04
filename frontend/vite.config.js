@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const api = env.VITE_DEV_API_TARGET || 'http://localhost:5001';
-  const proxy = { '/api': api, '/platform/api': api, '/sync': api, '/socket.io': { target: api, ws: true } };
+  const proxy = { '/api': api, '/platform/api': api, '/sync': api, '/webhooks': api, '/socket.io': { target: api, ws: true } };
   return {
     plugins: [
       react(),
@@ -21,7 +21,12 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/platform\/api\//, /^\/sync\//, /^\/socket\.io\//],
-          runtimeCaching: [],
+          // Item and category pictures (Abacco media route or the R2 public bucket): kept so the till shows them offline.
+          runtimeCaching: [{
+            urlPattern: ({ request, url }) => request.destination === 'image' && (url.pathname.startsWith('/api/v1/media/') || /\.r2\.dev$|r2\.cloudflarestorage\.com$/.test(url.hostname) || url.pathname.includes('/abacco/')),
+            handler: 'CacheFirst',
+            options: { cacheName: 'abacco-pictures', expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } },
+          }],
         },
       }),
     ],

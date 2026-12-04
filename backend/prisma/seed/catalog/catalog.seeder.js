@@ -13,15 +13,20 @@ import { applyStockMovement } from '../../../src/core/inventory/inventory.servic
 import { logChange } from '../../../src/shared/events/outbox.js';
 import { writeAudit } from '../../../src/core/audit/audit.service.js';
 
-/** GST slabs (GST 2.0, from 22 Sep 2025). Each slab is CGST + SGST at half the rate. */
+/**
+ * Tax slabs used by the starter data (data files name them 'GST 5%' etc.; businesses only ever see "Tax" names:
+ * see TAX_GROUP_NAME). One rate per slab, no GST split.
+ */
 export const TAX_GROUPS = {
   'GST 0%': [],
-  'GST 5%': [['CGST', 'CGST', 2.5], ['SGST', 'SGST', 2.5]],
-  'GST 18%': [['CGST9', 'CGST 9%', 9], ['SGST9', 'SGST 9%', 9]],
-  'GST 40%': [['CGST20', 'CGST 20%', 20], ['SGST20', 'SGST 20%', 20]],
-  // Alcohol for human consumption is outside GST; state VAT / excise applies. Rate starts at 0: set your state's rate.
-  'Liquor - state VAT': [['VAT_LIQUOR', 'State VAT on liquor (set your rate)', 0]],
+  'GST 5%': [['TAX5', 'Tax 5%', 5]],
+  'GST 18%': [['TAX18', 'Tax 18%', 18]],
+  'GST 40%': [['TAX40', 'Tax 40%', 40]],
+  // Liquor: rate starts at 0, set your state's rate.
+  'Liquor - state VAT': [['TAX_LIQUOR', 'Liquor tax (set your rate)', 0]],
 };
+/** Name the business sees for a data-file slab. */
+export const TAX_GROUP_NAME = (key) => (key === 'Liquor - state VAT' ? 'Liquor tax' : key.replace(/^GST /, 'Tax '));
 
 const rupees = (r) => BigInt(Math.round(Number(r) * 100));
 const slug = (s) => s.toUpperCase().replace(/&/g, 'AND').replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -72,12 +77,13 @@ export function expandItems(data) {
 async function ensureTaxGroups(tx, ctx, names) {
   const map = new Map();
   for (const name of names) {
-    let group = await tx.taxGroup.findFirst({ where: { businessId: ctx.businessId, name } });
+    const label = TAX_GROUP_NAME(name);
+    let group = await tx.taxGroup.findFirst({ where: { businessId: ctx.businessId, name: label } });
     if (!group) {
-      group = await tx.taxGroup.create({ data: { accountId: ctx.accountId, businessId: ctx.businessId, name, isDefault: false } });
+      group = await tx.taxGroup.create({ data: { accountId: ctx.accountId, businessId: ctx.businessId, name: label, isDefault: false } });
       for (const [code, rName, rate] of TAX_GROUPS[name]) {
         const find = (c) => tx.taxRate.findUnique({ where: { businessId_code: { businessId: ctx.businessId, code: c } } });
-        const make = (c) => tx.taxRate.create({ data: { accountId: ctx.accountId, businessId: ctx.businessId, code: c, name: rName, rate, jurisdiction: 'IN' } });
+        const make = (c) => tx.taxRate.create({ data: { accountId: ctx.accountId, businessId: ctx.businessId, code: c, name: rName, rate, jurisdiction: null } });
         let r = await find(code);
         if (r && Number(r.rate) !== rate) {
           // The business already uses this code for another rate: keep theirs, add ours under a suffixed code.

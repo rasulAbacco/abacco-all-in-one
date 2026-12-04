@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { mediaRoutes } from '../../core/files/files.routes.js';
 import { createAuthenticate } from '../../shared/middleware/authenticate.js';
 import { createTenant } from '../../shared/middleware/tenant.js';
 import { asyncHandler as h } from '../../shared/middleware/asyncHandler.js';
@@ -12,7 +13,7 @@ import { accountBusinessRoutes } from '../../core/businesses/businesses.routes.j
 import { businessesController } from '../../core/businesses/businesses.controller.js';
 import { overrideTokenMiddleware } from '../../core/roles-permissions/overrides.service.js';
 import { mountCore } from '../../core/index.js';
-import { mountEngines } from '../../engines/index.js';
+import { mountEngines, mountPublicEngines } from '../../engines/index.js';
 
 export function buildApiV1() {
   const v1 = Router();
@@ -23,6 +24,8 @@ export function buildApiV1() {
   v1.use('/auth', publicAuthRoutes());
   v1.use('/auth', onboardingRoutes);
   v1.use('/device', devicePublicRoutes);
+  v1.use('/media', mediaRoutes);
+  mountPublicEngines(v1); // self-order kiosk / table QR: own credentials, never staff tokens
 
   // Authenticated, account level
   v1.use(authenticate);

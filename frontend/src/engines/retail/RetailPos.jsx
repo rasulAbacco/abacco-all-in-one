@@ -1,21 +1,25 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { api, newKey } from '../../shared/api/client.js';
 import { useAuth } from '../../shared/auth/AuthContext.jsx';
 import { useHotkeys } from '../../shared/hooks/useHotkeys.js';
 import { useBarcodeScanner } from '../../shared/hooks/useBarcodeScanner.js';
 import { barcodeCandidates, parseScaleLabel } from '../../shared/utils/barcode.js';
 import { computeBill } from '../../shared/utils/pricing.js';
+import { applyPromotions } from '../../shared/utils/promotions.js';
 import { money, qty as fmtQty } from '../../shared/utils/format.js';
 import { Button, ErrorText, Input, Modal, Spinner } from '../../shared/ui/index.jsx';
 import { bridge } from '../../shared/bridge/bridge.js';
 import { PaymentModal } from '../../shared/pos/PaymentModal.jsx';
 import { ReceiptModal } from '../../shared/pos/Receipt.jsx';
 import { useManagerOverride } from '../../shared/pos/ManagerOverride.jsx';
+import { Thumb, TileImage } from '../../shared/components/ImageField.jsx';
 import { buildIndex, usePosData } from '../../shared/pos/usePosData.js';
 import { queueSale, flushOutbox } from '../../offline/outbox.js';
 import { Icon } from '../../shared/ui/icons.jsx';
 import { POSLayout } from '../../layouts/POSLayout.jsx';
 import { useShellStore } from '../../store/session.store.js';
+import { TaxSetupNotice } from '../../shared/pos/TaxSetupNotice.jsx';
+import { taxRowLabel } from '../../shared/utils/taxTerms.js';
 
 const WIDTHS = { hidden: 0, compact: 300, wide: 420 };
 const beep = (ok = true) => { try { const a = new AudioContext(); const o = a.createOscillator(); o.frequency.value = ok ? 880 : 220; o.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, ok ? 80 : 250); } catch { /* audio unavailable */ } };
@@ -26,7 +30,7 @@ const beep = (ok = true) => { try { const a = new AudioContext(); const o = a.cr
  * Prices shown are a preview from the shared pricing engine; the server recomputes every bill.
  */
 export function RetailPos({ mode = 'retail' }) {
-  const { ent } = useAuth();
+  const { ent, can } = useAuth();
   const { theme, toggleTheme } = useShellStore();
   const bid = ent.businessId;
   const cur = ent.currency;
@@ -34,6 +38,7 @@ export function RetailPos({ mode = 'retail' }) {
   const [cart, setCart] = useState([]);
   const [customer, setCustomer] = useState(null);
   const [billDiscount, setBillDiscount] = useState(null);
+  const [coupon, setCoupon] = useState(null); // { code, name, type, value, minSpendCents } checked with the server
   const [catId, setCatId] = useState(null);
   const [search, setSearch] = useState('');
   const [width, setWidth] = useState(() => localStorage.getItem('abacco.pos.billWidth') || 'wide');
@@ -81,7 +86,17 @@ export function RetailPos({ mode = 'retail' }) {
   // SNAP-eligible part of the bill (EBT SNAP can pay only this much).
   const isSnap = (productId) => byId.get(productId)?.attributes?.snap === true;
 
-  const preview = useMemo(() => computeBill({ lines: allLines.map((l) => ({ quantity: l.quantity, unitPriceCents: l.priceCents, discountPercent: l.discountPercent || 0, taxRates: l.taxRates })), billDiscount, pricesIncludeTax: ent.settings?.pricesIncludeTax, roundingIncrementCents: ent.settings?.roundingIncrementCents }), [allLines, billDiscount, ent.settings]);
+  // Promotions (sale prices, member prices, buy X get Y, mix & match): same engine as the server, so the till shows
+  // the deal the moment the item is scanned, also offline. The server prices the bill again when it is saved.
+  const promotions = useMemo(() => pos.data?.promotions || [], [pos.data]);
+  const promo = useMemo(() => applyPromotions(allLines.map((l) => ({ productId: l.productId, categoryId: byId.get(l.productId)?.categoryId, quantity: l.quantity, unitPriceCents: l.priceCents, soldByWeight: l.soldByWeight || byId.get(l.productId)?.soldByWeight })), promotions, { member: !!customer }), [allLines, promotions, customer, byId]);
+  const priceWith = useCallback((discount) => computeBill({ lines: allLines.map((l, i) => ({ quantity: l.quantity, unitPriceCents: l.priceCents, discountPercent: l.discountPercent || 0, promoDiscountCents: (l.discountPercent || 0) >= 100 ? 0 : promo.lineDiscountCents[i], taxRates: l.taxRates })), billDiscount: discount, pricesIncludeTax: ent.settings?.pricesIncludeTax, roundingIncrementCents: ent.settings?.roundingIncrementCents }), [allLines, promo, ent.settings]);
+  const preview = useMemo(() => {
+    if (!coupon) return { ...priceWith(billDiscount), couponOk: false };
+    const base = priceWith(null);
+    const ok = base.subtotalCents - base.lineDiscountCents >= Number(coupon.minSpendCents || 0);
+    return { ...(ok ? priceWith({ type: coupon.type === 'PERCENT' ? 'percent' : 'FLAT', value: Number(coupon.value) }) : base), couponOk: ok };
+  }, [priceWith, billDiscount, coupon]);
 
   const bill = activeOrder ? { ...preview, subtotalCents: activeOrder.subtotalCents, taxCents: activeOrder.taxCents, totalCents: activeOrder.totalCents - activeOrder.paidCents, discountTotalCents: Number(activeOrder.lineDiscountCents || 0) + Number(activeOrder.billDiscountCents || 0) } : preview;
   const snapCents = allLines.reduce((t, l, i) => t + (isSnap(l.productId) ? (bill.lines[i]?.totalCents || 0) : 0), 0);
@@ -121,7 +136,7 @@ export function RetailPos({ mode = 'retail' }) {
   };
   useBarcodeScanner(onScan, { prefix: scanCfg.prefix, suffix: scanCfg.suffix, enabled: !modal || modal === 'receipt' });
 
-  const reset = () => { setCart([]); setCustomer(null); setBillDiscount(null); setActiveOrder(null); setAgeOk(0); setSaleNo((n) => n + 1); clientIdRef.current = newKey(); };
+  const reset = () => { setCart([]); setCustomer(null); setBillDiscount(null); setCoupon(null); setActiveOrder(null); setAgeOk(0); setSaleNo((n) => n + 1); clientIdRef.current = newKey(); };
   /** Change quantity: on the till for a new bill, on the server for a resumed one. */
   const setQty = async (l, quantity) => {
     if (quantity <= 0) return removeLine(l);
@@ -137,31 +152,36 @@ export function RetailPos({ mode = 'retail' }) {
   const loadActive = async (o) => {
     const full = (await api.get(`/orders/${o.id}`)).data;
     setActiveOrder(full);
+    if (full.customerId) setCustomer((c) => (c?.id === full.customerId ? c : { id: full.customerId, name: full.customerName }));
     setCart((full.lines || []).filter((l) => l.status === 'ACTIVE').map((l) => ({ key: l.id, productId: l.productId, name: l.name, quantity: Number(l.quantity), priceCents: l.unitPriceCents, unit: l.unit, soldByWeight: l.soldByWeight, taxRates: l.taxRates, discountPercent: Number(l.discountPercent), locked: true, deposit: byId.get(l.productId)?.attributes?.role === 'deposit' })));
   };
   const linesForApi = () => allLines.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.discountPercent ? { discountPercent: l.discountPercent } : {}) }));
   const orderType = ent.typeConfig?.orderTypes?.[0] || 'COUNTER';
 
+  // Cash in the tender: kick the drawer through the Bridge (works offline too: the Bridge is on this computer).
+  const kickDrawer = (tenders) => { if (bridge.isPaired() && tenders.some((t) => t.method === 'CASH')) bridge.openDrawer().catch(() => {}); };
   const pay = async (tenders, changeCents) => {
     setBusy(true); setError(null);
     const meta = ageOk ? { ageCheck: { minAge: ageOk, checkedAt: new Date().toISOString() } } : {};
-    const body = { clientId: clientIdRef.current, orderType, customerId: customer?.id, meta, lines: linesForApi(), billDiscount: billDiscount ? { type: billDiscount.type === 'FLAT' ? 'amount' : 'percent', value: billDiscount.value, reason: billDiscount.reason } : null, payments: tenders.map((t) => ({ method: t.method, amountCents: t.amountCents, reference: t.reference })) };
+    const body = { clientId: clientIdRef.current, orderType, customerId: customer?.id, meta, lines: linesForApi(), ...(coupon ? { couponCode: coupon.code } : {}), billDiscount: !coupon && billDiscount ? { type: billDiscount.type === 'FLAT' ? 'amount' : 'percent', value: billDiscount.value, reason: billDiscount.reason } : null, payments: tenders.map((t) => ({ method: t.method, amountCents: t.amountCents, reference: t.reference })) };
     try {
       if (activeOrder) {
         const r = await override.run((headers) => api.post(`/orders/${activeOrder.id}/payments`, { payments: body.payments, customerId: customer?.id }, { idempotent: `pay-${activeOrder.id}-${clientIdRef.current}`, headers }));
         setReceipt({ order: { ...r.data.order, changeCents: r.data.changeCents }, offline: false });
-        reset(); setModal('receipt');
+        kickDrawer(tenders); reset(); setModal('receipt');
         return;
       }
       if (!navigator.onLine) throw new TypeError('offline');
       const r = await override.run((headers) => api.post('/orders/checkout', body, { idempotent: `sale-${clientIdRef.current}`, headers }));
       setReceipt({ order: { ...r.data.order, changeCents: r.data.changeCents }, offline: false });
-      reset(); setModal('receipt');
+      kickDrawer(tenders); reset(); setModal('receipt');
     } catch (err) {
       if (err instanceof TypeError) {
         // Network down: queue with the same clientId; the server applies it once when the connection returns.
+        if (coupon) { setError(new Error('Coupons need a connection to check them. Take the coupon off to sell offline.')); return; }
         await queueSale(bid, { ...body, clientTotalCents: bill.totalCents, soldAt: new Date().toISOString() });
-        setReceipt({ order: { ...bill, number: null, lines: allLines.map((l, i) => ({ ...l, totalCents: bill.lines[i].totalCents })), changeCents }, offline: true });
+        kickDrawer(tenders);
+        setReceipt({ order: { ...bill, number: null, promotions: promo.applied, lines: allLines.map((l, i) => ({ ...l, lineSubtotalCents: bill.lines[i].lineSubtotalCents, totalCents: bill.lines[i].totalCents })), changeCents }, offline: true });
         reset(); setModal('receipt');
       } else setError(err);
     } finally { setBusy(false); }
@@ -171,7 +191,7 @@ export function RetailPos({ mode = 'retail' }) {
     if (!cart.length) return true;
     try {
       if (activeOrder) await api.post(`/orders/${activeOrder.id}/hold`, { label: activeOrder.holdLabel || undefined });
-      else await api.post('/orders', { clientId: clientIdRef.current, orderType, customerId: customer?.id, meta: ageOk ? { ageCheck: { minAge: ageOk } } : {}, lines: linesForApi(), holdLabel: customer?.name || `Bill ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` });
+      else await api.post('/orders', { clientId: clientIdRef.current, orderType, customerId: customer?.id, ...(coupon && preview.couponOk ? { couponCode: coupon.code } : {}), meta: ageOk ? { ageCheck: { minAge: ageOk } } : {}, lines: linesForApi(), holdLabel: customer?.name || `Bill ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` });
       reset(); setError(null);
       return true;
     } catch (e) { setError(e); return false; }
@@ -220,7 +240,7 @@ export function RetailPos({ mode = 'retail' }) {
     <>
         <nav className="w-36 shrink-0 overflow-y-auto border-r bg-white p-2 text-sm dark:bg-[#151918]" aria-label="Categories">
           <button className={`mb-1 w-full rounded-lg px-2 py-2 text-left ${!catId ? 'bg-[var(--brand)] text-white' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`} onClick={() => setCatId(null)}>All</button>
-          {cats.map((c) => <button key={c.id} className={`mb-1 w-full rounded-lg px-2 py-2 text-left ${catId === c.id ? 'bg-[var(--brand)] text-white' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`} onClick={() => setCatId(c.id)}><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: c.color || '#cbd5e1' }} />{c.name}</button>)}
+          {cats.map((c) => <button key={c.id} className={`mb-1 w-full rounded-lg px-2 py-2 text-left ${catId === c.id ? 'bg-[var(--brand)] text-white' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`} onClick={() => setCatId(c.id)}>{c.imageUrl ? <Thumb url={c.imageUrl} name={c.name} size="mr-1.5 inline-block h-6 w-6 align-middle" /> : <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: c.color || '#cbd5e1' }} />}{c.name}</button>)}
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-3">
           {quickKeys.length > 0 && !search && !catId && mode === 'retail' && (
@@ -232,9 +252,10 @@ export function RetailPos({ mode = 'retail' }) {
               const low = p.trackStock && p.stock <= (p.lowStockThreshold || 0);
               return (
                 <button key={p.id} onClick={() => addProduct(p)} className={`relative flex flex-col rounded-2xl border bg-white p-3 text-left transition hover:border-[var(--brand)] dark:bg-[#151918] ${flash === p.id ? 'ring-2 ring-[var(--brand)]' : ''}`}>
-                  {p.discountPercent > 0 && <span className="absolute right-2 top-2 rounded bg-red-600 px-1.5 text-xs text-white">-{p.discountPercent}%</span>}
-                  {inCart > 0 && <span className="absolute left-2 top-2 rounded-full bg-[var(--brand)] px-1.5 text-xs text-white">{inCart}</span>}
-                  <span className="mt-3 line-clamp-2 text-sm font-medium">{p.name}</span>
+                  {p.discountPercent > 0 && <span className="absolute right-2 top-2 z-10 rounded bg-red-600 px-1.5 text-xs text-white">-{p.discountPercent}%</span>}
+                  {inCart > 0 && <span className="absolute left-2 top-2 z-10 rounded-full bg-[var(--brand)] px-1.5 text-xs text-white">{inCart}</span>}
+                  {p.imageUrl && <TileImage url={p.imageUrl} />}
+                  <span className={`${p.imageUrl ? 'mt-1' : 'mt-3'} line-clamp-2 text-sm font-medium`}>{p.name}</span>
                   <span className="mt-1 text-xs text-slate-500 dark:text-slate-400">{p.sku || p.barcode || p.plu || ''}</span>
                   <span className="mt-auto pt-2 font-semibold tabular-nums">{money(p.priceCents, cur)}{p.soldByWeight ? `/${p.unit}` : ''}</span>
                   {low && <span className="text-xs text-red-600 dark:text-red-400">{p.stock <= 0 ? 'Out of stock' : `Only ${fmtQty(p.stock)} left`}</span>}
@@ -249,6 +270,7 @@ export function RetailPos({ mode = 'retail' }) {
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
               <button className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setModal('customer')}><Icon name={customer ? 'user' : 'plus'} className="h-3.5 w-3.5" />{customer ? customer.name : 'Customer'}</button>
               {bagFee && <button type="button" className="rounded-lg border px-2 py-1 text-xs hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => addProduct(bagFee)} title={`${bagFee.name} ${money(bagFee.priceCents, cur)}`}>+ Bag {money(bagFee.priceCents, cur)}</button>}
+              <button className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100" onClick={() => setModal('coupon')}>{coupon || activeOrder?.couponCode ? `Coupon ${coupon?.code || activeOrder.couponCode}` : '+ Coupon'}</button>
               <button className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100" onClick={() => setModal('discount')}>{billDiscount ? `Discount ${billDiscount.type === 'FLAT' ? money(billDiscount.value, cur) : `${billDiscount.value}%`}` : '+ Discount'}</button>
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -264,6 +286,7 @@ export function RetailPos({ mode = 'retail' }) {
                       </span>
                       <span className="tabular-nums">{money(bill.lines[i]?.lineSubtotalCents - bill.lines[i]?.lineDiscountCents, cur)}</span>
                     </div>
+                    {promo.lineDiscountCents[i] > 0 && (l.discountPercent || 0) < 100 && <div className="mt-0.5 flex justify-between text-xs font-medium text-green-700 dark:text-green-400" data-promo><span>{promo.lineLabels[i].join(' + ')}</span><span className="tabular-nums">-{money(promo.lineDiscountCents[i], cur)}</span></div>}
                     <div className="mt-1 flex items-center gap-2 text-slate-500 dark:text-slate-400">
                       {l.deposit && !l.locked ? <span className="tabular-nums text-xs">{fmtQty(l.quantity)} × {money(l.priceCents, cur)} · follows its item</span> : <>
                         {!weighed ? <>
@@ -283,9 +306,11 @@ export function RetailPos({ mode = 'retail' }) {
             <dl className="space-y-1 border-t px-3 py-2 text-sm">
               <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{money(bill.subtotalCents, cur)}</dd></div>
               {bill.discountTotalCents > 0 && <div className="flex justify-between text-green-700 dark:text-green-400"><dt>You save</dt><dd className="tabular-nums">-{money(bill.discountTotalCents, cur)}</dd></div>}
-              <div className="flex justify-between"><dt>Tax</dt><dd className="tabular-nums">{money(bill.taxCents, cur)}</dd></div>
+              {coupon && !activeOrder && !preview.couponOk && <p className="text-xs text-amber-700 dark:text-amber-300" role="status">Coupon {coupon.code} needs a spend of {money(coupon.minSpendCents, cur)}.</p>}
+              <div className="flex justify-between"><dt>{taxRowLabel(ent, ent.settings?.pricesIncludeTax)}</dt><dd className="tabular-nums">{money(bill.taxCents, cur)}</dd></div>
               <div className="flex justify-between text-xl font-bold"><dt>Total</dt><dd className="tabular-nums">{money(bill.totalCents, cur)}</dd></div>
             </dl>
+            <TaxSetupNotice products={pos.data.products} ent={ent} canManage={can('tax.rate.manage')} />
             <ErrorText error={error} />
             <div className="grid grid-cols-3 gap-2 p-3">
               <Button variant="secondary" onClick={hold} disabled={!cart.length}>Hold F4</Button>
@@ -302,6 +327,12 @@ export function RetailPos({ mode = 'retail' }) {
       <Modal open={modal === 'held'} title="Held bills" onClose={() => setModal(null)}>
         {!held.length ? <p className="text-sm text-slate-500 dark:text-slate-400">No held bills.</p> : <ul className="space-y-2">{held.map((o) => <li key={o.id}><button className="flex w-full justify-between rounded-xl border p-3 text-left hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => resume(o)}><span>{o.holdLabel || o.number}</span><span className="tabular-nums">{money(o.totalCents, cur)}</span></button></li>)}</ul>}
       </Modal>
+      {modal === 'coupon' && <CouponModal open current={coupon?.code || activeOrder?.couponCode} subtotalCents={preview.subtotalCents - preview.lineDiscountCents} currency={cur} onClose={() => setModal(null)}
+        onApply={async (c) => {
+          if (activeOrder) { const r = await api.put(`/orders/${activeOrder.id}/coupon`, { code: c?.code ?? null }); await loadActive(r.data); }
+          else { setCoupon(c); if (c) setBillDiscount(null); }
+          setModal(null);
+        }} />}
       <DiscountModal open={modal === 'discount'} current={billDiscount} onClose={() => setModal(null)} onApply={(d) => { setBillDiscount(d); setModal(null); }} />
       <CustomerModal open={modal === 'customer'} onClose={() => setModal(null)} onPick={(c) => { setCustomer(c); setModal(null); }} />
       <ScannerSetup open={modal === 'scanner'} onClose={() => setModal(null)} />
@@ -335,8 +366,10 @@ function ScaleModal({ item, currency, onClose, onAdd }) {
     try {
       const r = await bridge.readScale();
       if (!r.stable) { setScaleErr(new Error('Weight is not stable yet. Try again.')); return; }
-      const lb = /lb/i.test(item.unit);
-      setW(String(lb ? Math.round((r.weightKg / 0.45359237) * 1000) / 1000 : r.weightKg));
+      if (r.negative || !(r.weightKg > 0)) { setScaleErr(new Error('Nothing on the scale (or it needs zeroing).')); return; }
+      const want = /lb/i.test(item.unit) ? 'lb' : 'kg';
+      // Use the reading in the scale's own unit when it matches the price unit (no rounding through kg).
+      setW(String(r.unit === want && r.weight > 0 ? r.weight : want === 'lb' ? Math.round((r.weightKg / 0.45359237) * 1000) / 1000 : r.weightKg));
     } catch (e) { setScaleErr(e); }
   };
   const kg = Number(w);
@@ -383,6 +416,32 @@ function ScannerSetup({ open, onClose }) {
     <Modal open title="Scanner setup" onClose={onClose} footer={<Button onClick={() => { localStorage.setItem('abacco.scanner', JSON.stringify(cfg)); onClose(); }}>Save</Button>}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">USB and Bluetooth scanners in keyboard mode work out of the box. Set a prefix or suffix only if your scanner adds one.</p>
       <div className="grid grid-cols-2 gap-3"><Input label="Prefix" value={cfg.prefix} onChange={(e) => setCfg({ ...cfg, prefix: e.target.value })} /><Input label="Suffix" value={cfg.suffix} onChange={(e) => setCfg({ ...cfg, suffix: e.target.value })} /></div>
+    </Modal>
+  );
+}
+
+/** Coupon typed or scanned at the till. Checked with the server (dates, use limit, minimum spend); needs a connection. */
+function CouponModal({ open, current, subtotalCents, currency, onClose, onApply }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (!open) return null;
+  const apply = async (e) => {
+    e?.preventDefault();
+    if (!code.trim()) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await api.get('/promotions/coupons/check', { query: { code: code.trim(), subtotalCents } });
+      await onApply(r.data); setCode('');
+    } catch (err) { setError(err instanceof TypeError ? new Error('Coupons need a connection to check them.') : err); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open title="Coupon" onClose={onClose} footer={<>{current && <Button variant="secondary" onClick={async () => { try { await onApply(null); } catch (err) { setError(err); } }}>Remove {current}</Button>}<Button loading={busy} disabled={!code.trim()} onClick={apply}>Apply coupon</Button></>}>
+      <form onSubmit={apply}>
+        <Input label="Coupon code" autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Type or scan the code" aria-label="Coupon code" />
+      </form>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Bill so far {money(subtotalCents, currency)}. A coupon replaces a manual bill discount.</p>
+      <ErrorText error={error} />
     </Modal>
   );
 }

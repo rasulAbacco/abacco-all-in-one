@@ -505,3 +505,52 @@ model ReceiptLine {
   @@map("receipt_lines")
   @@schema("core")
 }
+
+/// Promotions (core, any engine that enables the module): temporary price reductions, member prices, buy X get Y,
+/// mix & match. Evaluated by src/shared/pricing/promotions.js on the till (preview) and on every server reprice.
+model Promotion {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  name        String
+  type        String
+  productIds  Json      @default("[]") @map("product_ids")
+  categoryIds Json      @default("[]") @map("category_ids")
+  buyQty      Int       @default(1) @map("buy_qty")
+  getQty      Int       @default(0) @map("get_qty")
+  percentOff  Decimal?  @map("percent_off") @db.Decimal(7, 4)
+  priceCents  BigInt?   @map("price_cents")
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, isActive])
+  @@map("promotions")
+  @@schema("core")
+}
+
+/// Store coupons typed or scanned at the till: percent or amount off the bill, minimum spend, dates, use limit.
+model PromoCoupon {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  code          String
+  name          String
+  type          String
+  value         Decimal   @db.Decimal(12, 4)
+  minSpendCents BigInt    @default(0) @map("min_spend_cents")
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime? @map("ends_at") @db.Timestamptz(6)
+  maxUses       Int?      @map("max_uses")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("promo_coupons")
+  @@schema("core")
+}

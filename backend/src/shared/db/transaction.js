@@ -9,6 +9,12 @@ async function setTenant(tx, ctx) {
 }
 
 /**
+ * Moves an open withTenant transaction to another business of the same account (multi-branch stock transfer):
+ * later statements run under that business's RLS. Callers must have checked the user's access to it first.
+ */
+export async function switchTenant(tx, ctx) { await setTenant(tx, ctx); }
+
+/**
  * Runs fn(tx) in one transaction with the tenant set for PostgreSQL RLS.
  * Every read/write of tenant data goes through here (or withSystem for platform jobs).
  */

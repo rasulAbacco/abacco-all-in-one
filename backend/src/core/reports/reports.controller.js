@@ -3,6 +3,7 @@ import { ForbiddenError } from '../../shared/errors/index.js';
 import { can } from '../../shared/middleware/authorize.js';
 import { reportsService as s } from './reports.service.js';
 import { REPORT_PERMISSIONS as P } from './reports.permissions.js';
+import { analyticsService } from './analytics.service.js';
 
 /** JSON by default; ?format=csv streams a CSV of the report's main rows (needs reports.export). */
 const send = (name, fn) => async (req, res) => {
@@ -16,6 +17,7 @@ const send = (name, fn) => async (req, res) => {
 };
 
 export const reportsController = {
+  advanced: async (req, res) => res.json(await analyticsService.overview(req.ctx, req.valid.query)),
   sales: send('sales', s.sales), products: send('products', s.products), staff: send('staff', s.staff), tax: send('tax', s.tax),
   inventory: send('inventory', s.inventory), profitLoss: send('profit-loss', s.profitLoss),
 };

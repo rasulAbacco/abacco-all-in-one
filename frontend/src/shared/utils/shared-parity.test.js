@@ -10,6 +10,7 @@ const read = (p) => readFileSync(join(here, p), 'utf8');
 describe('shared code parity with the backend', () => {
   it('pricing.js and barcode.js are byte-identical copies (run scripts/sync-shared.js)', () => {
     expect(read('pricing.js')).toBe(read('../../../../backend/src/shared/pricing/pricing.js'));
+    expect(read('promotions.js')).toBe(read('../../../../backend/src/shared/pricing/promotions.js'));
     expect(read('barcode.js')).toBe(read('../../../../backend/src/shared/utils/barcode.js'));
     expect(read('../config/businessTypes.js')).toBe(read('../../../../backend/src/shared/config/businessTypes.js'));
     expect(read('../config/modules.js')).toBe(read('../../../../backend/src/shared/config/modules.js'));

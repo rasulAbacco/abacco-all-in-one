@@ -8,6 +8,7 @@
     "node": ">=20.19"
   },
   "scripts": {
+    "predev": "npm run prisma:generate",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node src/server.js",
     "worker": "node src/worker.js",
@@ -21,6 +22,7 @@
     "db:seed": "node --env-file-if-exists=.env prisma/seed/index.js",
     "seed:catalog": "node --env-file-if-exists=.env prisma/seed/catalog/index.js",
     "seed:restaurant": "node --env-file-if-exists=.env prisma/seed/catalog/index.js --platform restaurant",
+    "tax:wording": "node --env-file-if-exists=.env prisma/seed/tax-wording.js",
     "seed:supermarket": "node --env-file-if-exists=.env prisma/seed/catalog/index.js --platform supermarket",
     "db:setup": "npm run prisma:generate && npm run db:migrate && npm run db:seed",
     "test": "vitest run",

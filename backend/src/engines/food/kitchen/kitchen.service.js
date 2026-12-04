@@ -11,6 +11,22 @@ const STAMP = { ACCEPTED: 'acceptedAt', IN_PROGRESS: 'startedAt', READY: 'readyA
 const LINE_STATUS = { ACCEPTED: 'accepted', IN_PROGRESS: 'preparing', READY: 'ready', SERVED: 'served', CANCELLED: 'cancelled' };
 export const ACTIVE_TICKET = ['NEW', 'ACCEPTED', 'IN_PROGRESS', 'READY'];
 
+/** Kitchen progress of a whole order, as the POS shows it: the least advanced live ticket sets the stage. */
+const STAGES = ['NEW', 'ACCEPTED', 'IN_PROGRESS', 'READY', 'SERVED'];
+const STAGE_KEY = { NEW: 'sent', ACCEPTED: 'accepted', IN_PROGRESS: 'preparing', READY: 'ready', SERVED: 'served' };
+
+/** Map<orderId, 'sent'|'accepted'|'preparing'|'ready'|'served'>; orders with no live ticket are left out. */
+export async function kitchenStatusForOrders(tx, ctx, orderIds) {
+  if (!orderIds.length) return new Map();
+  const tickets = await tx.foodKdsTicket.findMany({ where: { businessId: ctx.businessId, orderId: { in: orderIds }, status: { in: STAGES } }, select: { orderId: true, status: true } });
+  const least = new Map();
+  for (const t of tickets) {
+    const i = STAGES.indexOf(t.status);
+    if (!least.has(t.orderId) || i < least.get(t.orderId)) least.set(t.orderId, i);
+  }
+  return new Map([...least].map(([id, i]) => [id, STAGE_KEY[STAGES[i]]]));
+}
+
 /**
  * Station routing: the product's own station wins, then the category routing rule, then the first active
  * non-expo station. Expo stations never receive tickets (they watch every station).
@@ -26,6 +42,13 @@ export function routeLine(line, product, { stations, routes }) {
 }
 
 /** Order hook: creates one kitchen ticket per station for the lines just sent (a "round"). */
+/** Kitchen ticket header for self-order orders, e.g. "KIOSK · Sam · Tent 12" or "TABLE QR". */
+function selfOrderNote(order) {
+  const so = order.meta?.selfOrder;
+  if (!so || !['kiosk', 'qr'].includes(order.channel)) return [];
+  return [[so.source === 'qr' ? 'TABLE QR' : 'KIOSK', order.customerName, so.tent ? `Tent ${so.tent}` : null].filter(Boolean).join(' · ')];
+}
+
 export async function createTicketsForLines(tx, ctx, order, lines) {
   const productIds = lines.map((l) => l.productId).filter(Boolean);
   const products = new Map((await repo.productsForTickets(tx, ctx, productIds)).map((p) => [p.id, p]));
@@ -49,7 +72,7 @@ export async function createTicketsForLines(tx, ctx, order, lines) {
     const t = await tx.foodKdsTicket.create({
       data: {
         accountId: ctx.accountId, businessId: ctx.businessId, number, orderId: order.id, orderNumber: order.number, orderType: order.orderType, tableName: table?.name ?? null, stationId, round,
-        course: courses.length === 1 ? courses[0] : null, notes: order.notes ? [order.notes] : [], createdById: ctx.userId,
+        course: courses.length === 1 ? courses[0] : null, notes: [...selfOrderNote(order), ...(order.notes ? [order.notes] : [])], createdById: ctx.userId,
         items: { create: items.map((l) => ({ accountId: ctx.accountId, businessId: ctx.businessId, orderLineId: l.id, name: products.get(l.productId)?.kitchenName || l.name, quantity: l.quantity, modifiers: (l.modifiers || []).map((m) => m.name), notes: l.notes, allergens: products.get(l.productId)?.attributes?.allergens || [], seat: l.seat ?? null, course: l.course ?? null })) },
       },
       include: { items: true },

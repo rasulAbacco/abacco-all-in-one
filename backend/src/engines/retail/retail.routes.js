@@ -9,6 +9,7 @@ import { serviceJobsService as jobs } from './service-jobs/serviceJobs.service.j
 import { tradeInsService as tradeIns } from './trade-ins/tradeIns.service.js';
 import { produceService as produce } from './produce/produce.service.js';
 import { retailReportsService as reports } from './retail-reports/retailReports.service.js';
+import { marketplaceService as marketplace, PROVIDERS } from './marketplace/marketplace.service.js';
 import { lineInput } from '../../core/orders/orders.validation.js';
 
 const uuid = z.string().uuid();
@@ -28,6 +29,12 @@ pickingRoutes.get('/', authorize(P.picking), validate({ query: z.object({ status
 pickingRoutes.post('/', authorize(P.picking), validate({ body: z.object({ orderId: uuid }) }), j((req) => picking.create(req.ctx, req.valid.body), 201));
 pickingRoutes.post('/:id/pick', authorize(P.picking), validate({ body: z.object({ orderLineId: uuid, pickedQty: z.number().min(0), substitute: z.string().max(120).optional() }) }), j((req) => picking.pick(req.ctx, req.params.id, req.valid.body)));
 pickingRoutes.post('/:id/complete', authorize(P.picking), j((req) => picking.complete(req.ctx, req.params.id)));
+pickingRoutes.post('/:id/handover', authorize(P.picking), j((req) => picking.handover(req.ctx, req.params.id)));
+
+export const marketplaceRoutes = Router();
+marketplaceRoutes.get('/', authorize('settings.business.manage', P.picking), j((req) => marketplace.list(req.ctx)));
+marketplaceRoutes.post('/', authorize('settings.business.manage'), validate({ body: z.object({ provider: z.enum(Object.keys(PROVIDERS)), name: z.string().trim().min(2).max(60), commissionRate: z.number().min(0).max(100).optional() }) }), j((req) => marketplace.create(req.ctx, req.valid.body), 201));
+marketplaceRoutes.patch('/:id', authorize('settings.business.manage'), validate({ body: z.object({ isActive: z.boolean().optional(), commissionRate: z.number().min(0).max(100).optional(), rotateSecret: z.boolean().optional() }) }), j((req) => marketplace.update(req.ctx, req.params.id, req.valid.body)));
 
 const jobBody = z.object({ customerId: uuid.nullable().optional(), customerName: z.string().max(120).optional(), title: z.string().trim().min(2).max(120), description: z.string().max(2000).optional(), quoteCents: z.number().int().min(0).default(0), dueAt: z.string().datetime().optional(), assignedToId: uuid.optional() });
 export const serviceJobRoutes = Router();
@@ -47,4 +54,5 @@ produceRoutes.post('/receive', authorize(P.produce), validate({ body: z.object({
 produceRoutes.post('/spoilage', authorize(P.produce), validate({ body: z.object({ productId: uuid, quantity: z.number().positive().max(1e6), reason: z.string().trim().min(2).max(200) }) }), j((req) => produce.spoil(req.ctx, req.valid.body), 201));
 
 export const retailReportRoutes = Router();
+retailReportRoutes.get('/lanes', authorize('reports.staff.view', 'reports.sales.view'), validate({ query: range }), j((req) => reports.lanes(req.ctx, req.valid.query)));
 retailReportRoutes.get('/daily', authorize('reports.sales.view'), validate({ query: z.object({ date: z.string().date().optional() }) }), j((req) => reports.daily(req.ctx, req.valid.query)));

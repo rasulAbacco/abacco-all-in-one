@@ -1,4 +1,5 @@
 import { LuFolderTree, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
+import { Thumb } from '../../../shared/components/ImageField.jsx';
 import { solid, tint } from '../../../shared/utils/color.js';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -10,7 +11,7 @@ export function CategoryCard({ category, subs, canManage, busy, onEdit, onDelete
   return (
     <article data-testid="category-card" className={cx('flex flex-col overflow-hidden rounded-2xl border bg-white dark:bg-[#151918] shadow-sm transition hover:shadow-md', !category.isActive && 'opacity-70')} style={{ borderColor: tint(color, 0.35) }}>
       <header className="relative flex items-center gap-3 px-4 py-3.5 text-white" style={{ background: `linear-gradient(135deg, ${color} 0%, ${tint(color, 0.78)} 100%)` }}>
-        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 dark:bg-[#151918]/20 ring-1 ring-white/30"><LuFolderTree className="h-5 w-5" /></span>
+        {category.imageUrl ? <Thumb url={category.imageUrl} name={category.name} className="rounded-xl ring-1 ring-white/30" /> : <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 dark:bg-[#151918]/20 ring-1 ring-white/30"><LuFolderTree className="h-5 w-5" /></span>}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold leading-5" title={category.name}>{category.name}</h2>
           <p className="text-[12px] text-white/85">{items} item{items === 1 ? '' : 's'}{subs.length ? ` · ${subs.length} sub categor${subs.length === 1 ? 'y' : 'ies'}` : ''}</p>

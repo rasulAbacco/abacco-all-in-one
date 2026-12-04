@@ -47,3 +47,9 @@ export const receiptBody = z.object({
   poId: z.string().uuid().optional(), supplierId: z.string().uuid(), supplierInvoiceNo: text(60).optional(), note: text(500).optional(),
   lines: z.array(z.object({ poLineId: z.string().uuid().optional(), productId: z.string().uuid(), quantity: qty, unitCostCents: cents, lotNumber: text(60).optional(), expiresAt: day.optional() })).min(1).max(500),
 });
+
+/** Reorder: suggestions for low stock (or the given items) and draft POs from the chosen lines. */
+export const reorderQuery = z.object({ productIds: z.string().max(20000).optional().transform((s) => (s ? s.split(',').filter(Boolean) : undefined)).pipe(z.array(z.string().uuid()).max(500).optional()) });
+export const reorderBody = z.object({
+  lines: z.array(z.object({ productId: z.string().uuid(), supplierId: z.string().uuid(), quantity: qty, unitCostCents: cents, note: text(200).optional() })).min(1).max(500),
+});

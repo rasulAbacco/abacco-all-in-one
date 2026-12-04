@@ -5,7 +5,7 @@
  *
  * Order of operations
  *   line subtotal (unit + modifiers) × qty
- *   → line markdown (discountPercent)
+ *   → line markdown (discountPercent) → promotion saving (promoDiscountCents, from promotions.js)
  *   → bill discount (PERCENT or FLAT cents), allocated across lines by largest remainder
  *   → tax per component, grouped by identical rate sets (exclusive or inclusive pricing)
  *   → service charge on the pre-tax net
@@ -45,7 +45,7 @@ function rateKey(rates) {
 
 /**
  * @param {object} input
- * @param {Array<{quantity:number, unitPriceCents:number, modifiersCents?:number, discountPercent?:number, taxRates?:Array<{code:string,name?:string,rate:number}>}>} input.lines
+ * @param {Array<{quantity:number, unitPriceCents:number, modifiersCents?:number, discountPercent?:number, promoDiscountCents?:number, taxRates?:Array<{code:string,name?:string,rate:number}>}>} input.lines
  * @param {{type:'percent'|'amount'|'PERCENT'|'FLAT', value:number}} [input.billDiscount] amount/FLAT value is in cents
  * @param {boolean} [input.pricesIncludeTax]
  * @param {number} [input.serviceChargeRate] percent
@@ -58,9 +58,12 @@ export function computeBill({ lines = [], billDiscount, pricesIncludeTax = false
     const unit = Math.round(Number(line.unitPriceCents || 0)) + Math.round(Number(line.modifiersCents || 0));
     const discountPercent = clamp(line.discountPercent, 0, 100);
     const lineSubtotalCents = roundHalfUp(unit * quantity);
-    const lineDiscountCents = roundHalfUp((lineSubtotalCents * discountPercent) / 100);
+    const markdownCents = roundHalfUp((lineSubtotalCents * discountPercent) / 100);
+    // Promotion saving comes on top of a manual markdown, never below zero.
+    const promoDiscountCents = Math.min(Math.max(0, lineSubtotalCents - markdownCents), Math.max(0, Math.round(Number(line.promoDiscountCents || 0))));
+    const lineDiscountCents = markdownCents + promoDiscountCents;
     const taxRates = (line.taxRates || []).map((r) => ({ code: r.code, name: r.name || r.code, rate: clamp(r.rate, 0, 100) }));
-    return { quantity, unitTotalCents: unit, discountPercent, lineSubtotalCents, lineDiscountCents, afterMarkdownCents: lineSubtotalCents - lineDiscountCents, taxRates };
+    return { quantity, unitTotalCents: unit, discountPercent, lineSubtotalCents, promoDiscountCents, lineDiscountCents, afterMarkdownCents: lineSubtotalCents - lineDiscountCents, taxRates };
   });
 
   const subtotalCents = base.reduce((s, l) => s + l.lineSubtotalCents, 0);
@@ -120,12 +123,13 @@ export function computeBill({ lines = [], billDiscount, pricesIncludeTax = false
   return {
     lines: withNet.map((l) => ({
       quantity: l.quantity, unitTotalCents: l.unitTotalCents, discountPercent: l.discountPercent,
-      lineSubtotalCents: l.lineSubtotalCents, lineDiscountCents: l.lineDiscountCents,
+      lineSubtotalCents: l.lineSubtotalCents, lineDiscountCents: l.lineDiscountCents, promoDiscountCents: l.promoDiscountCents,
       billDiscountShareCents: l.billDiscountShareCents, netCents: l.netCents, taxCents: l.taxCents,
       totalCents: pricesIncludeTax ? l.netCents : l.netCents + l.taxCents,
     })),
     subtotalCents,
     lineDiscountCents,
+    promoDiscountCents: base.reduce((s, l) => s + l.promoDiscountCents, 0),
     billDiscountCents,
     discountTotalCents: lineDiscountCents + billDiscountCents,
     taxableCents: preTaxNet,

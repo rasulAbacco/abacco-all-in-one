@@ -13,6 +13,7 @@ export const ordersController = {
   uncompLine: async (req, res) => res.json(await s.uncompLine(req.ctx, req.params.id, req.params.lineId)),
   voidLine: async (req, res) => res.json(await s.voidLine(req.ctx, req.params.id, req.params.lineId, req.valid.body)),
   discount: async (req, res) => res.json(await s.discount(req.ctx, req.params.id, req.valid.body)),
+  coupon: async (req, res) => res.json(await s.coupon(req.ctx, req.params.id, req.valid.body)),
   send: async (req, res) => res.json(await s.send(req.ctx, req.params.id, req.valid.body)),
   hold: async (req, res) => res.json(await s.hold(req.ctx, req.params.id, req.valid.body)),
   resume: async (req, res) => res.json(await s.resume(req.ctx, req.params.id)),

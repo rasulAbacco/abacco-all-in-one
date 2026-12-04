@@ -78,6 +78,16 @@ const waitNoLine = (src) => page.waitForFunction((x) => ![...document.querySelec
 /** Shelf labels print through a hidden iframe: read its text before it is removed. */
 const printedFrameText = (needle) => page.waitForFunction((n) => [...document.querySelectorAll('iframe[aria-hidden=true]')].map((f) => f.contentDocument?.body?.innerText || '').find((t) => t.includes(n)), { timeout: 8000, polling: 20 }, needle).then((h) => h.jsonValue());
 const receiptText = () => page.evaluate(() => document.querySelector('#receipt')?.innerText || '');
+/** Fills an Input / picks a Select in the open dialog by its visible label. */
+async function fillLabel(label, value) {
+  const h = await page.evaluateHandle((l) => [...document.querySelectorAll('[role=dialog] label')].find((x) => x.querySelector('span')?.textContent.trim() === l)?.querySelector('input,select'), label);
+  const el = h.asElement(); if (!el) throw new Error(`no field ${label}`);
+  if (await el.evaluate((e) => e.tagName === 'SELECT')) { await el.select(value); return; }
+  await el.click({ clickCount: 3 }); await page.keyboard.press('Backspace'); await el.type(value);
+}
+async function scanInto(label, code) { await page.type(`[role=dialog] input[aria-label="${label}"]`, code); await page.keyboard.press('Enter'); await sleep(450); }
+const youSave = () => page.evaluate(() => [...document.querySelectorAll('aside dl div')].find((d) => d.querySelector('dt')?.textContent === 'You save')?.querySelector('dd')?.textContent.trim() || null);
+const promoRows = () => page.evaluate(() => [...document.querySelectorAll('aside [data-promo]')].map((d) => d.innerText.replace(/\s+/g, ' ').trim()));
 
 const browser = await launch();
 page = await browser.newPage();
@@ -515,6 +525,209 @@ try {
     const row = await page.waitForFunction(() => /Closed sessions\s+OPENED[\s\S]*\$/i.test(document.body.innerText), { timeout: 8000 }).then(() => true, () => false);
     assert(row, 'no closed session row');
     await ensureTillOpen();
+  });
+
+  await step('Promotions on the till: sale price, buy 1 get 1 free and any 2 for $8 apply as items are scanned; the receipt lists each deal', async () => {
+    await openPos();
+    await scan('2000000000114'); // orange juice: sale 3.99 (was 4.49)
+    await scan('2000000000190'); await scan('2000000000190'); // frozen pizza: buy 1 get 1 free
+    await scan('2000000000077'); await scan('2000000000084'); // yogurt + cheddar: any 2 for $8
+    const promos = await promoRows();
+    assert(promos.some((p) => /Orange juice sale/.test(p)) && promos.some((p) => /Frozen pizza buy 1 get 1 free.*6\.99/.test(p)) && promos.filter((p) => /Yogurt & cheese any 2 for \$8/.test(p)).reduce((t, p) => t + Number(p.match(/-\$([\d.]+)/)[1]), 0).toFixed(2) === '1.98', JSON.stringify(promos));
+    assert(await youSave() === '-$9.47', `you save ${await youSave()}`);
+    await page.keyboard.press('F8'); await payCash();
+    const r = await receiptText();
+    assert(/Orange juice sale/.test(r) && /Frozen pizza buy 1 get 1 free/.test(r) && /Yogurt & cheese any 2 for \$8/.test(r) && /You saved \$9\.47/.test(r), r);
+    await page.keyboard.press('Enter');
+  });
+
+  await step('Coupon: WELCOME5 needs a $25 spend; over $25 it takes $5 off, taking an item off warns, and the receipt shows it', async () => {
+    await openPos();
+    await scan('2000000000053'); // milk 4.29
+    await clickText(page, 'aside button', '+ Coupon');
+    await page.waitForSelector('[role=dialog] input[aria-label="Coupon code"]');
+    await page.type('[role=dialog] input[aria-label="Coupon code"]', 'welcome5');
+    await clickText(page, '[role=dialog] button', 'Apply coupon');
+    await waitText(page, 'needs a spend of 25.00', 5000);
+    await page.keyboard.press('Escape');
+    await scan('2000000000169'); await scan('2000000000183'); // rice 15.99 + olive oil 9.99 = 30.27
+    await clickText(page, 'aside button', '+ Coupon');
+    await page.waitForSelector('[role=dialog] input[aria-label="Coupon code"]');
+    await page.type('[role=dialog] input[aria-label="Coupon code"]', 'WELCOME5');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]'), { timeout: 5000 });
+    await page.waitForFunction(() => /Coupon WELCOME5/.test(document.querySelector('aside[aria-label="Current bill"]')?.innerText || ''), { timeout: 3000 });
+    assert(await youSave() === '-$5.00', `you save ${await youSave()}`);
+    await clickLabel('Remove Olive Oil 1L');
+    await waitText(page, 'Coupon WELCOME5 needs a spend of $25.00', 3000);
+    assert(await youSave() === null, 'coupon still applied under the minimum spend');
+    await scan('2000000000183');
+    await page.waitForFunction(() => !/needs a spend/.test(document.body.innerText), { timeout: 3000 });
+    const total = await billTotal();
+    assert(total === '$25.27', `total ${total}`);
+    await page.keyboard.press('F8'); await payCash();
+    const r = await receiptText();
+    assert(/Coupon WELCOME5\s*-\$5\.00/.test(r) && r.includes('25.27'), r);
+    await page.keyboard.press('Enter');
+  });
+
+  await step('Promotions page: a sale price set up by scanning the item is charged at the till; a new coupon is listed; switching off works', async () => {
+    await page.goto(`${BASE}/promotions`, { waitUntil: 'networkidle0' });
+    await waitText(page, 'Frozen pizza buy 1 get 1 free', 8000);
+    await clickText(page, 'button', 'New promotion');
+    await page.waitForFunction(() => document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'New promotion');
+    await fillLabel('Name (shows on the receipt)', 'Chocolate weekend sale');
+    await fillLabel('Sale price', '1.49');
+    await scanInto('Scan or type a barcode', '2000000000152');
+    await page.waitForFunction(() => /Chocolate Bar/.test(document.querySelector('[role=dialog]')?.innerText || ''), { timeout: 4000 });
+    await clickText(page, '[role=dialog] button', 'Save promotion');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]'), { timeout: 6000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('tr')].some((r) => /Chocolate weekend sale/.test(r.innerText) && /live/i.test(r.innerText)), { timeout: 5000 });
+    await openPos();
+    await scan('2000000000152');
+    await page.waitForFunction(() => [...document.querySelectorAll('aside [data-promo]')].some((d) => /Chocolate weekend sale/.test(d.innerText) && /0\.30/.test(d.innerText)), { timeout: 4000 });
+    await clickLabel('Remove Chocolate Bar');
+    await waitNoLine('Chocolate Bar');
+    await page.goto(`${BASE}/promotions`, { waitUntil: 'networkidle0' });
+    await clickText(page, '[role=tab]', 'Coupons', { exact: true });
+    await clickText(page, 'button', 'New coupon');
+    await page.waitForFunction(() => document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'New coupon');
+    const code = `TEST${Date.now() % 1000000}`;
+    await fillLabel('Code (typed or scanned at the till)', code);
+    await fillLabel('Name', 'Twenty percent test');
+    await fillLabel('Percent off', '20');
+    await clickText(page, '[role=dialog] button', 'Save coupon');
+    await page.waitForFunction((c) => !document.querySelector('[role=dialog]') && document.body.innerText.includes(c), { timeout: 6000 }, code);
+    await clickText(page, '[role=tab]', 'Promotions', { exact: true });
+    await page.waitForFunction(() => /Chocolate weekend sale/.test(document.body.innerText), { timeout: 5000 });
+    await page.evaluate(() => [...document.querySelectorAll('tr')].find((r) => /Chocolate weekend sale/.test(r.innerText)).querySelector('button').click());
+    await page.waitForFunction(() => [...document.querySelectorAll('tr')].some((r) => /Chocolate weekend sale/.test(r.innerText) && /Switch on/.test(r.innerText)), { timeout: 5000 });
+  });
+
+  await step('Delivery with no purchase order (DSD): scan items off the cart, receive into stock, stock goes up', async () => {
+    const call = await apiFor('Demo Supermarket');
+    const products = await call('GET', '/catalog/products?limit=200');
+    const soap = products.find((p) => p.name === 'Dish Soap');
+    const qtyOf = async () => (await call('GET', '/inventory/levels')).find((r) => r.productId === soap.id)?.quantity;
+    const before = await qtyOf();
+    await page.goto(`${BASE}/purchasing`, { waitUntil: 'networkidle0' });
+    await clickText(page, 'button', 'Receive delivery (no PO)');
+    await page.waitForSelector('[role=dialog] input[aria-label="Scan items off the delivery cart"]');
+    for (let i = 0; i < 3; i += 1) await scanInto('Scan items off the delivery cart', '2000000000206');
+    const v = await page.$eval('[role=dialog] input[aria-label="Delivered Dish Soap"]', (e) => e.value);
+    assert(v === '3', `delivered ${v}`);
+    await fillLabel('Their invoice or delivery note no. (optional)', 'DSD-778');
+    await clickText(page, '[role=dialog] button', 'Receive 1 item into stock');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && /received into stock/.test(document.body.innerText), { timeout: 8000 });
+    const after = await qtyOf();
+    assert(after === before + 3, `stock ${before} → ${after}`);
+  });
+
+  await step('Shelf-gap audit: scan two empty facings, reorder them as a draft purchase order; Reorder low stock opens', async () => {
+    await page.goto(`${BASE}/inventory`, { waitUntil: 'networkidle0' });
+    await clickText(page, 'button', 'Shelf-gap audit');
+    await page.waitForSelector('[role=dialog] input[aria-label="Scan the shelf label of each gap"]');
+    await scanInto('Scan the shelf label of each gap', '2000000000138'); // cola
+    await scanInto('Scan the shelf label of each gap', '2000000000145'); // chips
+    await clickText(page, '[role=dialog] button', 'Reorder 2 items');
+    await page.waitForFunction(() => document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'Reorder shelf gaps' && document.querySelector('table[aria-label="Reorder suggestions"]'), { timeout: 6000 });
+    for (const n of ['Cola 2L', 'Potato Chips']) {
+      const sel = `[role=dialog] select[aria-label="Supplier for ${n}"]`;
+      const val = await page.$eval(sel, (s) => s.value || [...s.options].find((o) => o.value)?.value);
+      await page.select(sel, val);
+      await page.click(`[role=dialog] input[aria-label="Quantity ${n}"]`, { clickCount: 3 }); await page.keyboard.press('Backspace'); await page.type(`[role=dialog] input[aria-label="Quantity ${n}"]`, '12');
+      if (!(await page.$eval(`[role=dialog] input[aria-label="Order ${n}"]`, (c) => c.checked))) await page.click(`[role=dialog] input[aria-label="Order ${n}"]`);
+    }
+    await clickText(page, '[role=dialog] button', 'Create 1 draft order');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && /1 draft purchase order created/.test(document.body.innerText), { timeout: 8000 });
+    const call = await apiFor('Demo Supermarket');
+    const pos = await call('GET', '/purchasing/orders');
+    const draft = pos.find((p) => p.reference === 'Reorder' && /^draft$/i.test(p.status));
+    assert(draft, `no draft reorder PO in ${JSON.stringify(pos.map((p) => [p.number, p.reference, p.status]))}`);
+    await page.goto(`${BASE}/purchasing`, { waitUntil: 'networkidle0' });
+    await clickText(page, 'button', 'Reorder low stock');
+    await page.waitForFunction(() => document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'Reorder low stock' && (document.querySelector('table[aria-label="Reorder suggestions"]') || /Nothing is at or below/.test(document.querySelector('[role=dialog]').innerText)), { timeout: 6000 });
+    await page.keyboard.press('Escape');
+  });
+
+  await step('Online orders: connect Instacart, a signed order arrives with a pick list, scan-pick it one short, hand over, paid by Instacart', async () => {
+    await page.goto(`${BASE}/retail/picking`, { waitUntil: 'networkidle0' });
+    await clickText(page, '[role=tab]', 'Channels', { exact: true });
+    await clickText(page, 'button', 'Connect a channel');
+    await page.waitForFunction(() => document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'Connect a channel');
+    const chName = `Instacart ${Date.now() % 100000}`;
+    await fillLabel('Name', chName);
+    await clickText(page, '[role=dialog] button', 'Connect', { exact: true });
+    await page.waitForSelector('[role=dialog] [aria-label="Signing secret"]', { timeout: 6000 });
+    const shownUrl = await page.evaluate(() => document.querySelector('[role=dialog]').innerText.match(/https?:\/\/\S+\/webhooks\/marketplace\/[\w-]+/)?.[0]);
+    const secret = await page.$eval('[role=dialog] [aria-label="Signing secret"]', (e) => e.textContent.trim());
+    assert(/^whsec_/.test(secret), 'no secret shown');
+    await clickText(page, '[role=dialog] button', 'I have copied it');
+    const call = await apiFor('Demo Supermarket');
+    const ch = (await call('GET', '/retail/marketplace')).find((c) => c.name === chName);
+    assert(shownUrl?.endsWith(ch.webhookPath), `shown address ${shownUrl}`);
+    const body = JSON.stringify({ id: `IC-E2E-${Date.now()}`, customer: { name: 'Ann Online', phone: '+15550100' }, items: [{ barcode: '2000000000053', quantity: 2 }, { sku: 'SKU0015', quantity: 3 }], notes: 'Leave at door' });
+    const t = Math.floor(Date.now() / 1000);
+    const sig = `t=${t},v1=${(await import('node:crypto')).createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+    const send = (sg) => fetch(shownUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Abacco-Signature': sg }, body });
+    assert((await send('t=1,v1=00')).status === 401, 'unsigned order was accepted');
+    const res = await send(sig);
+    assert(res.status === 201, `webhook ${res.status} ${await res.text()}`);
+    await clickText(page, '[role=tab]', 'Pick lists', { exact: true });
+    await page.waitForFunction(() => /Ann Online/.test(document.body.innerText), { timeout: 8000 });
+    await page.evaluate(() => [...document.querySelectorAll('button[aria-label^="Open pick list"]')].find((b) => /Ann Online/.test(b.innerText)).click());
+    await page.waitForSelector('[role=dialog] input[aria-label="Scan each item as you pick it"]');
+    for (const c of ['2000000000053', '2000000000053', '2000000000152', '2000000000152']) await scanInto('Scan each item as you pick it', c);
+    const picked = await page.evaluate(() => ({ m: document.querySelector('[aria-label="Picked Whole Milk 1 gal"]')?.textContent, c: document.querySelector('[aria-label="Picked Chocolate Bar"]')?.textContent }));
+    assert(picked.m === '2' && picked.c === '2', `picked ${JSON.stringify(picked)}`);
+    await waitText(page, '1 item short', 3000);
+    await clickText(page, '[role=dialog] button', 'Finish picking');
+    await clickText(page, '[role=dialog] button', 'Hand over');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && /handed over: \$[\d.]+, paid by Instacart/.test(document.body.innerText), { timeout: 8000 });
+  });
+
+  await step('Lanes & cashiers: today shows bills and items per minute by lane and by cashier', async () => {
+    await page.goto(`${BASE}/retail/lanes`, { waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => /By lane \(register\)/.test(document.body.innerText) && /By cashier/.test(document.body.innerText) && /Items per minute/.test(document.body.innerText), { timeout: 8000 });
+    const tables = await page.evaluate(() => [...document.querySelectorAll('table tbody tr')].length);
+    assert(tables >= 2, `rows ${tables}`);
+  });
+
+  await step('Pictures: upload on a product, a category and from Inventory; the till shows them on the tiles and category list', async () => {
+    const pic = new URL('./fixtures/picture.png', import.meta.url).pathname;
+    const upload = async () => {
+      const input = await page.waitForSelector('[role=dialog] input[type=file]');
+      await input.uploadFile(pic);
+      await page.waitForFunction(() => document.querySelector('[role=dialog] img[src*="/media/"], [role=dialog] img[src*="r2"]'), { timeout: 10000 });
+    };
+    await page.goto(`${BASE}/products`, { waitUntil: 'networkidle0' });
+    await page.evaluate(() => [...document.querySelectorAll('tr')].find((r) => /Whole Milk 1 gal/.test(r.innerText)).click());
+    await page.waitForSelector('[role=dialog]');
+    await upload();
+    await clickText(page, '[role=dialog] button', 'Save', { exact: true });
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && [...document.querySelectorAll('tr')].some((r) => /Whole Milk 1 gal/.test(r.innerText) && r.querySelector('img')), { timeout: 8000 });
+    await page.goto(`${BASE}/categories`, { waitUntil: 'networkidle0' });
+    await clickLabel('Edit Dairy & Eggs');
+    await page.waitForSelector('[role=dialog]');
+    await upload();
+    await clickText(page, '[role=dialog] button', 'Save changes');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && [...document.querySelectorAll('[data-testid=category-card]')].some((c) => /Dairy & Eggs/.test(c.innerText) && c.querySelector('img')), { timeout: 8000 });
+    await page.goto(`${BASE}/inventory`, { waitUntil: 'networkidle0' });
+    await clickLabel('Picture Bananas');
+    await page.waitForSelector('[role=dialog]');
+    await upload();
+    await clickText(page, '[role=dialog] button', 'Save picture');
+    await page.waitForFunction(() => !document.querySelector('[role=dialog]') && document.querySelector('button[aria-label="Picture Bananas"] img'), { timeout: 8000 });
+    await openPos();
+    const shown = await page.evaluate(async () => {
+      const tile = [...document.querySelectorAll('main button.rounded-2xl')].find((b) => /Whole Milk 1 gal/.test(b.innerText));
+      const img = tile?.querySelector('img');
+      if (img && !img.complete) await new Promise((r) => { img.onload = r; img.onerror = r; });
+      const banana = [...document.querySelectorAll('main button.rounded-2xl')].find((b) => /Bananas/.test(b.innerText))?.querySelector('img');
+      const cat = [...document.querySelectorAll('nav[aria-label=Categories] button')].find((b) => /Dairy/.test(b.innerText))?.querySelector('img');
+      return { milk: !!img && img.naturalWidth > 0 && img.naturalWidth <= 800, w: img?.naturalWidth, banana: !!banana, cat: !!cat };
+    });
+    assert(shown.milk && shown.banana && shown.cat, `pictures on the till ${JSON.stringify(shown)}`);
   });
 
   await step('No page errors on the way', async () => { assert(!pageErrors.length, pageErrors.join(' | ')); });

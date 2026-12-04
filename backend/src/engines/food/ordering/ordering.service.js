@@ -4,7 +4,8 @@ import { emitEvent } from '../../../shared/events/outbox.js';
 import { writeAudit } from '../../../core/audit/audit.service.js';
 import { EDITABLE, assertStatus, createOrderTx, orderRecords, ordersService, splitOrderTx } from '../../../core/orders/orders.service.js';
 import { getTableTx } from '../tables/tables.service.js';
-import { moveTicketsForLines, ticketLinesTx } from '../kitchen/kitchen.service.js';
+import { kitchenStatusForOrders, moveTicketsForLines, ticketLinesTx } from '../kitchen/kitchen.service.js';
+import { orderingRepository as repo } from './ordering.repository.js';
 
 const active = (o) => o.lines.filter((l) => l.status === 'ACTIVE');
 const money = (c, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(Number(c) / 100);
@@ -25,7 +26,34 @@ export function equalShares(totalCents, ways) {
  * Restaurant ordering on top of core orders: course firing, repeat round, split by seat, equal split amounts
  * and the pre-bill (guest check). Core orders do the pricing, locking and kitchen hooks.
  */
+/** Takeaway and delivery go to the kitchen first and are billed once served / delivered (Table View cards). */
+export const KITCHEN_FIRST = ['TAKEAWAY', 'DELIVERY'];
+/** Order channels of self-order screens (kiosk, table QR). */
+const SELF_ORDER = ['kiosk', 'qr'];
+
 export const orderingService = {
+  /**
+   * Running bills without a table, with their kitchen stage from the KDS: sent → accepted → preparing → ready →
+   * served (delivered). Paid takeaway / delivery orders drop off once served; unpaid ones stay until billed.
+   */
+  activeOrders: (ctx) => withTenant(ctx, async (tx) => {
+    const rows = await repo.activeOrders(tx, ctx, { kitchenFirstTypes: KITCHEN_FIRST, selfOrderChannels: SELF_ORDER, since: new Date(Date.now() - 24 * 3600000) });
+    const stages = await kitchenStatusForOrders(tx, ctx, rows.map((o) => o.id));
+    const data = [];
+    for (const { lines, meta, ...o } of rows) {
+      const kitchenStatus = stages.get(o.id) || null; // null: nothing went to a kitchen screen (not sent, or drinks only)
+      if (o.status === 'PAID' && (!kitchenStatus || kitchenStatus === 'served')) continue;
+      data.push({
+        ...o, totalCents: Number(o.totalCents), paidCents: Number(o.paidCents), kitchenStatus,
+        itemCount: Math.round(lines.reduce((n, l) => n + Number(l.quantity), 0) * 1000) / 1000,
+        unsentCount: lines.filter((l) => !l.sentAt).length,
+        // Kiosk / table QR: where it came from, the guest's table tent and whether it is waiting to be paid at the counter.
+        selfOrder: meta?.selfOrder ? { source: meta.selfOrder.source, tent: meta.selfOrder.tent ?? null, payAt: meta.selfOrder.payAt ?? null, device: meta.selfOrder.deviceName ?? null } : null,
+      });
+    }
+    return { data };
+  }),
+
   /** Courses: which courses are held (not sent) and which were fired, for the POS course bar. */
   courses: async (ctx, orderId) => {
     const o = await loadOrder(ctx, orderId);

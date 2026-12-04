@@ -6,6 +6,7 @@ import { assertLineStations, cancelTicketItem, createTicketsForLines, splitTicke
 import { explodeRecipe } from './recipes/recipes.service.js';
 import { enforceAgeCheck } from './bar/bar.service.js';
 import { enforceMenuAvailability, restoreLimits } from './menu/menu.service.js';
+import { fireSelfOrderOnPay } from './kiosk/kiosk.service.js';
 
 /** Food engine extensions of the core sale lifecycle (core never imports this file). */
 export function registerFoodHooks() {
@@ -19,6 +20,8 @@ export function registerFoodHooks() {
   registerOrderHook('afterLineVoid', 'food', (tx, ctx, _order, line) => restoreLimits(tx, ctx, [line]));
   registerOrderHook('stockLines', 'food', (tx, ctx, line) => (ctx.modules?.includes('recipes') ? explodeRecipe(tx, ctx, line) : null));
   registerOrderHook('afterPaid', 'food', (tx, ctx, order) => releaseTable(tx, ctx, order));
+  // Pay-at-counter kiosk orders go to the kitchen when the cashier takes the payment (kiosk setting "after payment").
+  registerOrderHook('afterPaid', 'food', (tx, ctx, order) => (ctx.modules?.includes('kds') ? fireSelfOrderOnPay(tx, ctx, order) : null));
   registerOrderHook('afterVoid', 'food', (tx, ctx, order) => releaseTable(tx, ctx, order));
   // Voiding the whole bill cancels what the kitchen already has (same as voiding each sent line).
   registerOrderHook('afterVoid', 'food', async (tx, ctx, order) => {

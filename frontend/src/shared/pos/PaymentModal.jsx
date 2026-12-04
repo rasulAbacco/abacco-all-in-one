@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { changeDue } from '../utils/pricing.js';
 import { money, toCentsInput } from '../utils/format.js';
 import { Button, ErrorText, Modal } from '../ui/index.jsx';
@@ -8,6 +8,8 @@ const LABEL = { CASH: 'Cash', CARD: 'Card', UPI: 'UPI', MOBILE_WALLET: 'Wallet',
 /**
  * Tender screen: one or more tenders (split). Cash may exceed the due amount (change shown); other methods
  * may not. Card/UPI here record the payment taken on the terminal (adapter decides if a gateway is used).
+ * The amount box is prefilled with what is still due for the chosen method (editable, selected on focus), so a
+ * single-tender payment is one tap: pick the method → Add.
  */
 export function PaymentModal({ open, dueCents, currency, methods, onClose, onPay, busy, error, limits = {} }) {
   const [tenders, setTenders] = useState([]);
@@ -25,6 +27,14 @@ export function PaymentModal({ open, dueCents, currency, methods, onClose, onPay
   // Tenders that can pay only part of the bill (EBT SNAP: SNAP-eligible items only).
   const capLeft = (m) => (limits[m] === undefined ? Infinity : Math.max(0, limits[m] - tenders.filter((t) => t.method === m).reduce((a, t) => a + t.amountCents, 0)));
   const [capErr, setCapErr] = useState(null);
+  const suggested = Math.min(remaining, capLeft(method));
+  const amountRef = useRef(null);
+  // Prefill: when the method, the amount still due or the dialog changes, the box shows what is left to pay.
+  useEffect(() => {
+    if (!open) return;
+    setAmount(suggested > 0 && Number.isFinite(suggested) ? (suggested / 100).toFixed(2) : '');
+    requestAnimationFrame(() => amountRef.current?.select());
+  }, [open, method, suggested]);
   const add = (m = method, cents = amount ? toCentsInput(amount) : Math.min(remaining, capLeft(m))) => {
     setCapErr(null);
     if (cents > capLeft(m)) { setCapErr(`${LABEL[m] || m} can pay at most ${money(capLeft(m), currency)} on this bill.`); return; }
@@ -40,7 +50,7 @@ export function PaymentModal({ open, dueCents, currency, methods, onClose, onPay
         <div>
           <div className="mb-2 grid grid-cols-3 gap-2">{methods.map((m) => <button key={m} onClick={() => setMethod(m)} className={`rounded-xl border px-2 py-3 text-sm font-medium ${method === m ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'bg-white dark:bg-[#151918] hover:bg-slate-50 dark:hover:bg-white/5'}`}>{LABEL[m] || m}</button>)}</div>
           <label className="block text-sm"><span className="mb-1 block font-medium">Amount</span>
-            <input autoFocus inputMode="decimal" className="w-full rounded-xl border px-3 py-3 text-right text-2xl tabular-nums" placeholder={(Math.min(remaining, capLeft(method)) / 100).toFixed(2)} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            <input ref={amountRef} autoFocus inputMode="decimal" aria-label="Amount" onFocus={(e) => e.target.select()} className="w-full rounded-xl border px-3 py-3 text-right text-2xl tabular-nums" placeholder={(suggested / 100).toFixed(2)} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
           </label>
           {['GIFT_CARD', 'CHECK', 'CARD'].includes(method) && <input className="mt-2 w-full rounded-xl border px-3 py-2 text-sm" placeholder={method === 'GIFT_CARD' ? 'Gift card code' : 'Reference / last 4'} value={ref} onChange={(e) => setRef(e.target.value)} />}
           {method === 'CASH' && <div className="mt-2 flex flex-wrap gap-2">{quick.map((q) => <button key={q} className="rounded-lg border px-3 py-1.5 text-sm tabular-nums hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => add('CASH', q)}>{money(q, currency)}</button>)}</div>}

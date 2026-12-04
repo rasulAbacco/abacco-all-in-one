@@ -10,9 +10,10 @@ const statusBadge = (v) => h(Badge, { tone: ['OK', 'active', 'ACTIVE', 'approved
 export const RESOURCES = {
   products: {
     title: 'Products', singular: 'product', endpoint: '/catalog/products', searchParam: 'q', query: { limit: 200 }, createPerm: 'catalog.product.manage',
-    columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'barcode', label: 'Barcode' }, { key: 'priceCents', label: 'Price', money: true }, { key: 'stock', label: 'Stock', right: true }, { key: 'isQuickKey', label: 'Quick key', render: (r) => yes(r.isQuickKey) }],
+    columns: [{ key: 'imageUrl', label: '', image: true }, { key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'barcode', label: 'Barcode' }, { key: 'priceCents', label: 'Price', money: true }, { key: 'stock', label: 'Stock', right: true }, { key: 'isQuickKey', label: 'Quick key', render: (r) => yes(r.isQuickKey) }],
     fields: [
-      { key: 'name', label: 'Name', required: true, wide: true }, { key: 'categoryId', label: 'Category', type: 'select', optionsFrom: cat },
+      { key: 'name', label: 'Name', required: true, wide: true }, { key: 'imageUrl', label: 'Picture (shown on the till)', type: 'image', entity: 'product-image', wide: true },
+      { key: 'categoryId', label: 'Category', type: 'select', optionsFrom: cat },
       { key: 'kind', label: 'Kind', type: 'select', options: ['GOODS', 'MENU_ITEM', 'SERVICE', 'INGREDIENT'].map((v) => ({ value: v, label: v.replace('_', ' ').toLowerCase() })) },
       { key: 'priceCents', label: 'Price', type: 'money', required: true }, { key: 'costCents', label: 'Cost', type: 'money' },
       { key: 'sku', label: 'SKU' }, { key: 'barcode', label: 'Barcode (UPC/EAN)' }, { key: 'plu', label: 'PLU (scale items)' }, { key: 'shortCode', label: 'Short code' },
@@ -45,7 +46,8 @@ export const RESOURCES = {
   },
   customers: {
     title: 'Customers', singular: 'customer', endpoint: '/customers', searchParam: 'q', createPerm: 'customers.customer.manage',
-    columns: [{ key: 'name', label: 'Name' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'loyaltyPoints', label: 'Points', right: true }, { key: 'balanceCents', label: 'Balance', money: true }],
+    columns: [{ key: 'name', label: 'Name' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'loyaltyPoints', label: 'Points', right: true }, { key: 'houseBalanceCents', label: 'Owes', money: true }],
+    rowLink: (r) => `/customers/${r.id}`,
     fields: [{ key: 'name', label: 'Name', required: true }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email', type: 'email' }, { key: 'company', label: 'Company' }, { key: 'creditLimitCents', label: 'House account limit', type: 'money' }, { key: 'marketingConsent', label: 'Marketing consent', type: 'checkbox' }],
   },
   suppliers: {

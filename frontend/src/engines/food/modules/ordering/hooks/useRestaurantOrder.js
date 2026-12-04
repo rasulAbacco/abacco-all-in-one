@@ -10,9 +10,12 @@ export function useOrder(id) {
   return useQuery({ queryKey: orderKey(id), queryFn: () => orderingApi.order(id), enabled: !!id });
 }
 
-/** Open bills without a table (takeaway, delivery, tabs) for the POS table view. */
+/**
+ * Open bills without a table (takeaway, delivery, tabs) for the POS table view. Kitchen events (kds.*) refetch it,
+ * so a card's status follows the KDS (accepted → preparing → ready → served) without a refresh.
+ */
 export function useOpenOrders(enabled = true) {
-  useLiveInvalidate(enabled ? ['order.', 'payment.'] : ['__none__'], [['orders', 'open', 'pos']]);
+  useLiveInvalidate(enabled ? ['order.', 'payment.', 'kds.'] : ['__none__'], [['orders', 'open', 'pos']]);
   return useQuery({ queryKey: ['orders', 'open', 'pos'], queryFn: orderingApi.openOrders, refetchInterval: enabled ? 60_000 : false, enabled });
 }
 

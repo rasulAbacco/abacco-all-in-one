@@ -32,17 +32,31 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   MAIL_FROM: z.string().default('Abacco <no-reply@example.com>'),
   SMS_PROVIDER: z.string().default('log'),
-  STORAGE_DRIVER: z.string().default('local'),
+  STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),
+  STORAGE_PREFIX: z.string().max(60).default('abacco'),
+  R2_ACCOUNT_ID: z.string().optional().default(''),
+  R2_ACCESS_KEY_ID: z.string().optional().default(''),
+  R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  R2_BUCKET: z.string().optional().default(''),
+  R2_ENDPOINT: z.string().optional().default(''),
+  R2_PUBLIC_URL: z.string().optional().default(''),
   STORAGE_LOCAL_DIR: z.string().default('./storage'),
   SENTRY_DSN: z.string().optional().default(''),
   LOG_LEVEL: z.string().default('info'),
   OUTBOX_PUBLISHER: z.enum(['inprocess', 'worker', 'off']).default('inprocess'),
 });
 
-const parsed = schema.safeParse(process.env);
+// Short names some Cloudflare guides use (R2_ACCESS_KEY / R2_SECRET_KEY) are accepted too.
+const source = { ...process.env, R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY || process.env.R2_SECRET_KEY };
+const parsed = schema.safeParse(source);
 if (!parsed.success) {
   const fields = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
   throw new Error(`Invalid environment configuration: ${fields}`);
+}
+if (parsed.data.STORAGE_DRIVER === 'r2') {
+  const missing = ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'].filter((k) => !parsed.data[k]);
+  if (!parsed.data.R2_ACCOUNT_ID && !parsed.data.R2_ENDPOINT) missing.push('R2_ACCOUNT_ID');
+  if (missing.length) throw new Error(`STORAGE_DRIVER=r2 needs ${missing.join(', ')}`);
 }
 
 export const env = Object.freeze({

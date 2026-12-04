@@ -19,7 +19,7 @@ export const PERMISSIONS = {
   'settings.business.manage': 'Business settings', 'settings.modules.manage': 'Enable modules', 'devices.device.manage': 'Devices & printers', 'integrations.manage': 'Integrations', 'subscription.manage': 'Subscription & billing',
   'audit.log.view': 'View audit log',
   'food.table.view': 'View tables', 'food.table.manage': 'Open/transfer/merge tables', 'food.floor.manage': 'Edit floor plan', 'food.kds.view': 'View kitchen display', 'food.kds.update': 'Bump kitchen tickets', 'food.reservation.manage': 'Reservations', 'food.recipe.manage': 'Recipes', 'food.waste.log': 'Log waste', 'food.delivery.manage': 'Delivery channels', 'food.idcheck.log': 'Age / ID checks', 'food.safety.log': 'Food safety logs', 'food.production.manage': 'Production batches', 'food.menu.manage': 'Menus, dayparts & limited items', 'food.tips.manage': 'Tip pooling & payouts', 'food.reports.view': 'Restaurant reports', 'food.settings.manage': 'Restaurant settings',
-  'retail.label.manage': 'Price changes & labels', 'retail.picking.manage': 'Picking', 'retail.service.manage': 'Service jobs', 'retail.tradein.manage': 'Trade-ins', 'retail.produce.log': 'Produce receiving & spoilage',
+  'promotions.manage': 'Promotions & coupons', 'retail.label.manage': 'Price changes & labels', 'retail.picking.manage': 'Picking', 'retail.service.manage': 'Service jobs', 'retail.tradein.manage': 'Trade-ins', 'retail.produce.log': 'Produce receiving & spoilage',
   'hotel.room.manage': 'Rooms & room types', 'hotel.reservation.manage': 'Room reservations', 'hotel.frontdesk.checkin': 'Check in / out', 'hotel.folio.post': 'Post folio charges', 'hotel.folio.adjust': 'Adjust folios', 'hotel.housekeeping.manage': 'Housekeeping',
   'liquor.licence.manage': 'Licences', 'liquor.route.manage': 'Routes', 'liquor.delivery.manage': 'Deliveries', 'liquor.excise.manage': 'Excise reports',
   'health.patient.view': 'View patient demographics', 'health.patient.manage': 'Register/edit patients', 'health.appointment.manage': 'Appointments', 'health.record.view': 'View clinical records', 'health.record.write': 'Write clinical records', 'health.billing.manage': 'Patient billing', 'health.phi.audit.view': 'PHI access log', 'health.breakglass': 'Break-glass access',
@@ -45,7 +45,7 @@ export const DEFAULT_ROLES = {
   ADMIN: { name: 'Admin', level: 80, permissions: ['*'], limits: { maxDiscountPercent: 100 } },
   MANAGER: {
     name: 'Manager', level: 60,
-    permissions: ['dashboard.*', 'catalog.*', 'inventory.*', 'purchasing.*', 'customers.*', 'crm.*', 'loyalty.*', 'orders.*', 'payments.*', 'cash.*', 'expenses.*', 'reports.*', 'staff.*', 'users.user.view', 'audit.log.view', 'food.*', 'retail.*', 'hotel.*', 'liquor.*', 'devices.device.manage'],
+    permissions: ['dashboard.*', 'catalog.*', 'inventory.*', 'purchasing.*', 'customers.*', 'crm.*', 'loyalty.*', 'orders.*', 'payments.*', 'cash.*', 'expenses.*', 'reports.*', 'staff.*', 'users.user.view', 'audit.log.view', 'promotions.*', 'food.*', 'retail.*', 'hotel.*', 'liquor.*', 'devices.device.manage'],
     limits: { maxDiscountPercent: 50 },
   },
   CASHIER: { name: 'Cashier', level: 20, permissions: CASHIER, limits: { maxDiscountPercent: 10 } },

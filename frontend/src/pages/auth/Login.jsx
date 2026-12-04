@@ -7,8 +7,7 @@ import { Button, ErrorText } from "../../shared/ui/index.jsx";
 /*  CONFIG — swap in your own image here                               */
 /* ------------------------------------------------------------------ */
 const SIDE_IMAGE_URL = ""; // e.g. '/images/auth-side.jpg' — leave empty to show the placeholder panel
-const SIDE_IMAGE_CAPTION =
-  "Browse thousands of properties to buy, sell, or rent with trusted agents.";
+const SIDE_IMAGE_CAPTION = "Abacco is a modern POS and business management platform for small businesses.";
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */

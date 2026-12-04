@@ -10,6 +10,7 @@ export const MODULES = {
   houseAccounts: { name: 'House accounts / dues', engine: null, requires: ['customers'] },
   orders: { name: 'POS & orders', engine: null, requires: ['catalog'] },
   payments: { name: 'Payments', engine: null },
+  promotions: { name: 'Promotions & coupons', engine: null, requires: ['orders'] },
   billing: { name: 'Billing & invoices', engine: null },
   tax: { name: 'Tax', engine: null },
   cash: { name: 'Cash register', engine: null },

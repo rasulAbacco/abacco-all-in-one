@@ -1,3 +1,4 @@
+import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { api } from '../../shared/api/client.js';
 import { useAuth } from '../../shared/auth/AuthContext.jsx';
@@ -6,6 +7,7 @@ import { Badge, Button, Card, ErrorText, Input, PageHeader, Spinner, Table } fro
 import { ResourcePage } from './ResourcePage.jsx';
 import { bridge } from '../../shared/bridge/bridge.js';
 import { dateTime } from '../../shared/utils/format.js';
+import { taxTerms } from '../../shared/utils/taxTerms.js';
 
 const SECTIONS = [
   { key: 'business', label: 'Business', perm: 'settings.business.manage' }, { key: 'pos', label: 'POS & receipts', perm: 'settings.business.manage' },
@@ -18,7 +20,9 @@ const REGISTERS = { title: 'Registers', singular: 'register', endpoint: '/cash/r
 export function Settings() {
   const { can, hasModule } = useAuth();
   const sections = SECTIONS.filter((s) => can(s.perm) && (!s.module || hasModule(s.module)));
-  const [sec, setSec] = useState(sections[0]?.key);
+  const [params] = useSearchParams();
+  // ?section=tax opens a tab directly (the POS links here when no tax rate is set).
+  const [sec, setSec] = useState(() => (sections.some((s) => s.key === params.get('section')) ? params.get('section') : sections[0]?.key));
   return (
     <div>
       <PageHeader title="Settings" />
@@ -87,20 +91,75 @@ function PosSettings() {
   );
 }
 
+/**
+ * Tax rates (edit the % in place, enable/disable, add) and tax groups (which rates make up a group, which group is
+ * the default for items without their own). The POS picks changes up the next time it loads.
+ */
 function TaxSettings() {
+  const { ent } = useAuth();
+  const word = taxTerms(ent).tax;
   const t = useApi(() => api.get('/tax').then((r) => r.data), []);
-  const [n, setN] = useState({ name: '', code: '', rate: '' });
+  const [n, setN] = useState({ name: '', code: '', rate: '', addToDefault: true });
+  const [edit, setEdit] = useState(null); // { id, rate }
+  const [group, setGroup] = useState(null); // { id?, name, rateIds, isDefault }
   const s = useSaver(t.reload);
   if (t.loading) return <Spinner />;
+  const rates = t.data?.rates || [];
+  const groups = t.data?.groups || [];
+  const def = groups.find((g) => g.isDefault);
+  const defTotal = (def?.rates || []).filter((r) => r.isActive).reduce((a, r) => a + Number(r.rate), 0);
+  const saveRate = () => s.save(async () => { await api.patch(`/tax/rates/${edit.id}`, { rate: Number(edit.rate) }); setEdit(null); });
+  const saveGroup = () => s.save(async () => {
+    const body = { name: group.name, rateIds: group.rateIds, isDefault: group.isDefault };
+    if (group.id) await api.patch(`/tax/groups/${group.id}`, body); else await api.post('/tax/groups', body);
+    setGroup(null);
+  });
+  const toggle = (id) => setGroup((g) => ({ ...g, rateIds: g.rateIds.includes(id) ? g.rateIds.filter((x) => x !== id) : [...g.rateIds, id] }));
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Tax rates">
-        <Table rows={t.data?.rates || []} columns={[{ key: 'name', label: 'Name' }, { key: 'code', label: 'Code' }, { key: 'rate', label: 'Rate', align: 'right', render: (r) => `${Number(r.rate)}%` }, { key: 'isActive', label: '', render: (r) => <button className="text-xs underline" onClick={() => s.save(() => api.patch(`/tax/rates/${r.id}`, { isActive: !r.isActive }))}>{r.isActive ? 'Disable' : 'Enable'}</button> }]} />
-        <div className="mt-3 grid grid-cols-3 gap-2"><Input label="Name" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} /><Input label="Code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value.toUpperCase() })} /><Input label="Rate %" type="number" step="0.001" value={n.rate} onChange={(e) => setN({ ...n, rate: e.target.value })} /></div>
-        <Button className="mt-2" variant="secondary" loading={s.busy} disabled={!n.name || !n.code || n.rate === ''} onClick={() => s.save(async () => { await api.post('/tax/rates', { name: n.name, code: n.code, rate: Number(n.rate) }); setN({ name: '', code: '', rate: '' }); })}>Add rate</Button>
-        <ErrorText error={s.error || t.error} />
-      </Card>
-      <Card title="Tax groups"><Table rows={t.data?.groups || []} columns={[{ key: 'name', label: 'Group' }, { key: 'rates', label: 'Rates', render: (g) => (g.rates || []).map((r) => `${r.code} ${Number(r.rate)}%`).join(' + ') }, { key: 'isDefault', label: '', render: (g) => (g.isDefault ? <Badge tone="green">default</Badge> : null) }]} /></Card>
+    <div className="space-y-4">
+      {def && defTotal === 0 && (
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          The default {word} group <b>{def.name}</b> adds 0%, so no {word} is charged on items that use it. Click <b>Edit</b> on its rate below and enter your rate.
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={`${word} rates`}>
+          <Table rows={rates} columns={[
+            { key: 'name', label: 'Name' }, { key: 'code', label: 'Code' },
+            { key: 'rate', label: 'Rate', align: 'right', render: (r) => (edit?.id === r.id
+              ? <span className="inline-flex items-center gap-1"><input aria-label={`Rate for ${r.name}`} type="number" min="0" max="100" step="0.001" className="h-8 w-20 rounded border border-slate-300 px-1.5 text-right dark:border-white/15 dark:bg-white/5" value={edit.rate} onChange={(e) => setEdit({ ...edit, rate: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveRate(); }} />%</span>
+              : `${Number(r.rate)}%`) },
+            { key: 'actions', label: '', render: (r) => (edit?.id === r.id
+              ? <span className="flex gap-2 text-xs"><button type="button" className="font-semibold underline" disabled={edit.rate === '' || s.busy} onClick={saveRate}>Save</button><button type="button" className="underline" onClick={() => setEdit(null)}>Cancel</button></span>
+              : <span className="flex gap-2 text-xs"><button type="button" className="underline" onClick={() => setEdit({ id: r.id, rate: String(Number(r.rate)) })}>Edit</button><button type="button" className="underline" onClick={() => s.save(() => api.patch(`/tax/rates/${r.id}`, { isActive: !r.isActive }))}>{r.isActive ? 'Disable' : 'Enable'}</button></span>) },
+          ]} />
+          <div className="mt-3 grid grid-cols-3 gap-2"><Input label="Name" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} /><Input label="Code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value.toUpperCase() })} /><Input label="Rate %" type="number" step="0.001" value={n.rate} onChange={(e) => setN({ ...n, rate: e.target.value })} /></div>
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={n.addToDefault} onChange={(e) => setN({ ...n, addToDefault: e.target.checked })} /> Add to the default group{def ? ` (${def.name})` : ''}, so it is charged on items</label>
+          <Button className="mt-2" variant="secondary" loading={s.busy} disabled={!n.name || !n.code || n.rate === ''} onClick={() => s.save(async () => { await api.post('/tax/rates', { name: n.name, code: n.code, rate: Number(n.rate), addToDefault: n.addToDefault }); setN({ name: '', code: '', rate: '', addToDefault: true }); })}>Add rate</Button>
+        </Card>
+        <Card title={`${word} groups`}>
+          <Table rows={groups} columns={[
+            { key: 'name', label: 'Group' },
+            { key: 'rates', label: 'Rates', render: (g) => (g.rates || []).map((r) => `${r.code} ${Number(r.rate)}%`).join(' + ') || 'No tax' },
+            { key: 'usage', label: 'Used by', render: (g) => (g.isDefault ? 'Items with no group' : (g.usage?.products || g.usage?.categories)
+              ? <span className="text-xs">{g.usage.products} items{g.usage.categories ? `, ${g.usage.categories} categories` : ''} · <button type="button" className="underline" title="These items use this group instead of the default one" onClick={() => s.save(() => api.post(`/tax/groups/${g.id}/release-items`, {}))}>Use default instead</button></span>
+              : <span className="text-xs text-slate-400">—</span>) },
+            { key: 'isDefault', label: '', render: (g) => (g.isDefault ? <Badge tone="green">default</Badge> : <button type="button" className="text-xs underline" onClick={() => s.save(() => api.patch(`/tax/groups/${g.id}`, { isDefault: true }))}>Make default</button>) },
+            { key: 'edit', label: '', render: (g) => <button type="button" className="text-xs underline" onClick={() => setGroup({ id: g.id, name: g.name, rateIds: (g.rates || []).map((r) => r.id), isDefault: g.isDefault })}>Edit</button> },
+          ]} />
+          {group ? (
+            <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+              <Input label="Group name" value={group.name} onChange={(e) => setGroup({ ...group, name: e.target.value })} />
+              <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm"><legend className="mb-1 text-xs font-medium text-slate-500">Rates in this group</legend>
+                {rates.map((r) => <label key={r.id} className="flex items-center gap-1.5"><input type="checkbox" checked={group.rateIds.includes(r.id)} onChange={() => toggle(r.id)} />{r.code} {Number(r.rate)}%</label>)}
+              </fieldset>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={group.isDefault} onChange={(e) => setGroup({ ...group, isDefault: e.target.checked })} /> Default for items without their own group</label>
+              <div className="flex gap-2"><Button size="sm" loading={s.busy} disabled={!group.name.trim()} onClick={saveGroup}>Save group</Button><Button size="sm" variant="secondary" onClick={() => setGroup(null)}>Cancel</Button></div>
+            </div>
+          ) : <Button className="mt-2" variant="secondary" onClick={() => setGroup({ name: '', rateIds: [], isDefault: false })}>Add group</Button>}
+        </Card>
+      </div>
+      <ErrorText error={s.error || t.error} />
     </div>
   );
 }
@@ -118,17 +177,32 @@ function PaymentMethods() {
 }
 
 function Modules() {
-  const { reloadEntitlements } = useAuth();
-  const m = useApi(() => api.get('/business/modules').then((r) => r.data), []);
+  const { reloadEntitlements, user } = useAuth();
+  const isOwner = !!user?.isOwner;
+  const m = useApi(() => api.get('/business/modules'), []);
   const s = useSaver(async () => { await m.reload(); await reloadEntitlements(); });
   if (m.loading) return <Spinner />;
+  const rows = m.data?.data || [];
+  const plan = m.data?.plan;
+  const locked = rows.filter((r) => !r.inPlan);
+  const cols = [{ key: 'name', label: 'Module' },
+    { key: 'state', label: '', render: (r) => (r.always ? <Badge>always on</Badge> : !r.inPlan ? <span title={r.availableIn.length ? `Included with ${r.availableIn.join(', ')}` : 'Ask Abacco to add this module'}><Badge tone="amber">{r.availableIn.length ? `in ${r.availableIn[0]}` : 'not in plan'}</Badge></span> : null) },
+    { key: 'enabled', label: 'On', render: (r) => <input type="checkbox" aria-label={`Enable ${r.name}`} disabled={r.always || (!r.inPlan && !r.enabled) || s.busy} checked={r.enabled} onChange={(e) => s.save(() => api.put(`/business/modules/${r.key}`, { enabled: e.target.checked }))} /> }];
   return (
-    <Card title="Modules" className="max-w-3xl">
-      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Turn features on or off for this business. Modules outside your plan need an upgrade.</p>
-      <Table rowKey="key" rows={m.data || []} columns={[{ key: 'name', label: 'Module' }, { key: 'state', label: '', render: (r) => (r.always ? <Badge>always on</Badge> : !r.inPlan ? <Badge tone="amber">upgrade</Badge> : null) },
-        { key: 'enabled', label: 'On', render: (r) => <input type="checkbox" aria-label={`Enable ${r.name}`} disabled={r.always || (!r.inPlan && !r.enabled) || s.busy} checked={r.enabled} onChange={(e) => s.save(() => api.put(`/business/modules/${r.key}`, { enabled: e.target.checked }))} /> }]} />
+    <div className="max-w-3xl space-y-4">
+      <Card title="Modules">
+        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Turn features on or off for this business.{plan ? <> Your plan: <strong className="text-slate-700 dark:text-slate-200">{plan.name}</strong>.</> : null}</p>
+        {locked.length > 0 && <p role="status" className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          {locked.length} module{locked.length === 1 ? ' is' : 's are'} not in your plan; the tag shows the plan that includes it. {isOwner ? <>Change plan in <Link className="font-medium underline" to="/subscription">Plan &amp; billing</Link>, or ask Abacco support.</> : 'Ask the business owner to change the plan.'}
+        </p>}
+        <Table rowKey="key" rows={rows.filter((r) => r.forType)} columns={cols} />
+      </Card>
+      {rows.some((r) => !r.forType) && <Card title="Extra modules (made for other store types)">
+        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Off by default for this type of business; switch one on if you need it.</p>
+        <Table rowKey="key" rows={rows.filter((r) => !r.forType)} columns={cols} />
+      </Card>}
       <ErrorText error={s.error || m.error} />
-    </Card>
+    </div>
   );
 }
 

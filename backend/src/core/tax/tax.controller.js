@@ -5,5 +5,6 @@ export const taxController = {
   createRate: async (req, res) => res.status(201).json(await s.createRate(req.ctx, req.valid.body)),
   updateRate: async (req, res) => res.json(await s.updateRate(req.ctx, req.params.id, req.valid.body)),
   createGroup: async (req, res) => res.status(201).json(await s.createGroup(req.ctx, req.valid.body)),
+  releaseGroup: async (req, res) => res.json(await s.releaseGroup(req.ctx, req.params.id)),
   updateGroup: async (req, res) => res.json(await s.updateGroup(req.ctx, req.params.id, req.valid.body)),
 };

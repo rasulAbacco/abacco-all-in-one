@@ -3,6 +3,7 @@ import { ForbiddenError } from '../shared/errors/index.js';
 import { can } from '../shared/middleware/authorize.js';
 import { catalogService } from '../core/catalog/catalog.service.js';
 import { paymentsService } from '../core/payments/payments.service.js';
+import { promotionsService } from '../core/billing/promotions.service.js';
 import { checkoutBody } from '../core/orders/orders.validation.js';
 
 /** Settings the offline POS needs (no secrets). */
@@ -27,11 +28,11 @@ export const syncService = {
       const r = await tx.changeLog.aggregate({ where: { businessId: ctx.businessId }, _max: { seq: true } });
       return Number(r._max.seq || 0);
     });
-    const [catalog, methods] = await Promise.all([catalogService.posCatalog(ctx), paymentsService.methods(ctx)]);
+    const [catalog, methods, promotions] = await Promise.all([catalogService.posCatalog(ctx), paymentsService.methods(ctx), promotionsService.current(ctx)]);
     const extra = {};
     for (const sct of sections) if (sct.engine === ctx.engine) extra[sct.key] = await withTenant(ctx, (tx) => sct.fn(tx, ctx));
     const settings = Object.fromEntries(POS_SETTINGS.filter((k) => ctx.settings?.[k] !== undefined).map((k) => [k, ctx.settings[k]]));
-    return { data: { cursor, business: { id: ctx.businessId, name: ctx.businessName, type: ctx.businessType, currency: ctx.currency, timezone: ctx.timezone }, settings, modules: ctx.modules, ...catalog.data, paymentMethods: methods.data.filter((m) => m.isActive), ...extra } };
+    return { data: { cursor, business: { id: ctx.businessId, name: ctx.businessName, type: ctx.businessType, currency: ctx.currency, timezone: ctx.timezone }, settings, modules: ctx.modules, ...catalog.data, paymentMethods: methods.data.filter((m) => m.isActive), promotions: promotions.data, ...extra } };
   },
 
   pull: (ctx, { cursor, limit }) => withTenant(ctx, async (tx) => {

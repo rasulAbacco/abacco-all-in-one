@@ -12,6 +12,8 @@ const id = validate({ params: z.object({ id: z.string().uuid() }) });
 
 export const purchasingRoutes = Router();
 purchasingRoutes.get('/orders', authorize(P.view, P.manage), validate({ query: v.poListQuery }), h(c.list));
+purchasingRoutes.get('/reorder', authorize(P.manage), validate({ query: v.reorderQuery }), h(c.reorderSuggestions));
+purchasingRoutes.post('/reorder', authorize(P.manage), validate({ body: v.reorderBody }), h(c.createReorder));
 purchasingRoutes.get('/orders/summary', authorize(P.view, P.manage), h(c.summary));
 purchasingRoutes.post('/orders', authorize(P.manage), validate({ body: v.poBody }), h(c.create));
 purchasingRoutes.get('/orders/:id', authorize(P.view, P.manage, P.receive), id, h(c.get));

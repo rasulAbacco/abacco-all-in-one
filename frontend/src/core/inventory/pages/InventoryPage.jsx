@@ -7,6 +7,11 @@ import { useAdjustStock, useBatches, useStockLevels } from '../hooks/useInventor
 import { AdjustStockModal } from '../components/AdjustStockModal.jsx';
 import { useBarcodeScanner } from '../../../shared/hooks/useBarcodeScanner.js';
 import { lookupCode } from '../../../shared/components/ScanInput.jsx';
+import { GapAuditModal } from '../components/GapAuditModal.jsx';
+import { PictureModal } from '../components/PictureModal.jsx';
+import { Thumb } from '../../../shared/components/ImageField.jsx';
+import { ReorderModal } from '../../purchasing/index.js';
+import { useSuppliers } from '../../vendors/index.js';
 
 const STATUS = { OK: ['In stock', 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'], LOW: ['Low', 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300'], OUT: ['Out', 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300'] };
 
@@ -19,6 +24,12 @@ export function InventoryPage() {
   const [modal, setModal] = useState(null);
   const adjust = useAdjustStock({ onSuccess: () => setModal(null) });
   const canAdjust = can('inventory.stock.adjust');
+  const canReorder = can('purchasing.po.manage') && ent?.modules?.includes('purchasing');
+  const [audit, setAudit] = useState(null); // 'scan' | { reorder: productIds } 
+  const [notice, setNotice] = useState(null);
+  const [picture, setPicture] = useState(null);
+  const canPicture = can('catalog.product.manage');
+  const suppliers = useSuppliers();
   const rows = useMemo(() => levels.data?.rows || [], [levels.data]);
   const s = levels.data?.summary;
   const needle = q.trim().toLowerCase();
@@ -30,7 +41,7 @@ export function InventoryPage() {
     if (!row) { setScanMsg(hit ? `${hit.product.name} does not track stock.` : `No product for code ${code}`); return; }
     setScanMsg(null);
     if (canAdjust) setModal({ item: row, qty: hit.quantity }); else setQ(row.sku || row.name);
-  }, { enabled: !modal });
+  }, { enabled: !modal && !audit });
   const batches = useBatches(status === 'EXP');
   const visible = rows.filter((r) => (!status || r.status === status) && (!needle || [r.name, r.sku, r.barcode, r.categoryName].some((v) => v && String(v).toLowerCase().includes(needle))));
 
@@ -38,7 +49,11 @@ export function InventoryPage() {
   return (
     <div>
       <PageHeader title="Inventory" subtitle="Stock on hand for items with Track stock switched on."
-        actions={canAdjust && <Button onClick={() => setModal({})}><LuPackagePlus className="h-4 w-4" aria-hidden />Add stock</Button>} />
+        actions={<>
+          <Button variant="secondary" onClick={() => setAudit('scan')}>Shelf-gap audit</Button>
+          {canAdjust && <Button onClick={() => setModal({})}><LuPackagePlus className="h-4 w-4" aria-hidden />Add stock</Button>}
+        </>} />
+      {notice && <p role="status" className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">{notice}</p>}
       <ErrorText error={levels.error} />
       {scanMsg && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{scanMsg}</p>}
       {s && (
@@ -76,7 +91,9 @@ export function InventoryPage() {
             <tbody>
               {visible.map((r) => (
                 <tr key={r.productId} className="border-b last:border-0 hover:bg-slate-50/70 dark:hover:bg-white/[0.03]">
-                  <td className="px-4 py-2.5"><div className="font-medium text-slate-900 dark:text-slate-100">{r.name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{r.sku || (r.kind === 'INGREDIENT' ? 'Ingredient' : '')}</div></td>
+                  <td className="px-4 py-2.5"><div className="flex items-center gap-3">
+                    {canPicture ? <button type="button" aria-label={`Picture ${r.name}`} title={r.imageUrl ? 'Change picture' : 'Add a picture'} className="rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand)]" onClick={() => setPicture(r)}><Thumb url={r.imageUrl} name={r.name} /></button> : <Thumb url={r.imageUrl} name={r.name} />}
+                    <div><div className="font-medium text-slate-900 dark:text-slate-100">{r.name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{r.sku || (r.kind === 'INGREDIENT' ? 'Ingredient' : '')}</div></div></div></td>
                   <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">{r.categoryName || '—'}</td>
                   <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{qty(r.quantity)} <span className="font-normal text-slate-500 dark:text-slate-400">{r.unit}</span></td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">{qty(r.lowStockThreshold)}</td>
@@ -91,6 +108,9 @@ export function InventoryPage() {
           </table>
         </div>
       )}
+      {picture && <PictureModal item={picture} onClose={() => setPicture(null)} />}
+      {audit === 'scan' && <GapAuditModal rows={rows} onClose={() => setAudit(null)} onReorder={(ids) => (canReorder ? setAudit({ reorder: ids }) : setNotice('Ask a manager to reorder these items.'))} />}
+      {audit?.reorder && <ReorderModal title="Reorder shelf gaps" productIds={audit.reorder} suppliers={(suppliers.data || []).filter((x) => x.isActive !== false)} currency={ent?.currency} onClose={() => setAudit(null)} onDone={(list) => { setAudit(null); setNotice(`${list.length} draft purchase order${list.length === 1 ? '' : 's'} created (${list.map((p) => p.number).join(', ')}). Approve and send ${list.length === 1 ? 'it' : 'them'} in Purchase orders.`); }} />}
       {modal && <AdjustStockModal item={modal.item} scannedQty={modal.qty} items={rows} busy={adjust.isPending} error={adjust.error} onClose={() => setModal(null)} onSave={(b) => adjust.mutate(b)} />}
     </div>
   );

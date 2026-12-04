@@ -20,6 +20,7 @@ ordersRoutes.post('/:id/lines/:lineId/void', authorize(P.create), validate({ bod
 ordersRoutes.post('/:id/lines/:lineId/comp', authorize(P.create), validate({ body: v.compBody }), h(c.compLine));
 ordersRoutes.post('/:id/lines/:lineId/uncomp', authorize(P.create), h(c.uncompLine));
 ordersRoutes.post('/:id/discount', authorize(P.create), validate({ body: v.discountBody }), h(c.discount));
+ordersRoutes.put('/:id/coupon', authorize(P.create), validate({ body: v.couponBody }), h(c.coupon));
 ordersRoutes.post('/:id/send', authorize(P.create), validate({ body: v.sendBody }), h(c.send));
 ordersRoutes.post('/:id/hold', authorize(P.hold), validate({ body: v.holdBody }), h(c.hold));
 ordersRoutes.post('/:id/resume', authorize(P.hold), h(c.resume));

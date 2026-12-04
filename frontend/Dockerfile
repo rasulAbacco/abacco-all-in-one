@@ -16,5 +16,5 @@ RUN npm run build
 FROM nginx:1.27-alpine
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-ENV API_UPSTREAM=http://api:5001
+ENV API_UPSTREAM=http://api:5001 MEDIA_ORIGIN=""
 EXPOSE 8080

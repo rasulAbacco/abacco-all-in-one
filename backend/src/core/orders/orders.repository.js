@@ -14,6 +14,7 @@ export const ordersRepository = {
     where: { id: { in: ids }, businessId: ctx.businessId, deletedAt: null, isActive: true },
     include: { category: { select: { taxGroupId: true } }, variants: true, bundleItems: true, modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { group: { include: { modifiers: true } } } } },
   }),
+  openUnpaidIds: async (tx, ctx) => (await tx.order.findMany({ where: { businessId: ctx.businessId, status: { in: ['OPEN', 'HELD'] }, paidCents: 0 }, select: { id: true }, take: 500 })).map((o) => o.id),
   products: (tx, ctx, ids) => tx.product.findMany({ where: { id: { in: ids }, businessId: ctx.businessId }, include: { bundleItems: true } }),
   async list(tx, ctx, { limit, cursor, status, orderType, q, from, to, tableId, customerId, registerId }) {
     const where = {

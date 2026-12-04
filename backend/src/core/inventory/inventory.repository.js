@@ -17,7 +17,7 @@ export const inventoryRepository = {
   },
   movementsForRefs: (tx, ctx, refType, refIds) => tx.stockMovement.findMany({ where: { businessId: ctx.businessId, refType, refId: { in: refIds } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
   levels: (tx, ctx) => tx.$queryRaw`
-    SELECT p.id AS "productId", p.name, p.sku, p.barcode, p.unit, p.kind, p.cost_cents AS "costCents", p.price_cents AS "priceCents",
+    SELECT p.id AS "productId", p.name, p.sku, p.barcode, p.unit, p.kind, p.image_url AS "imageUrl", p.cost_cents AS "costCents", p.price_cents AS "priceCents",
            p.low_stock_threshold AS "lowStockThreshold", p.reorder_qty AS "reorderQty", c.name AS "categoryName",
            COALESCE(SUM(s.quantity), 0) AS quantity, COALESCE(MAX(s.avg_cost_cents), 0) AS "avgCostCents"
     FROM core.products p

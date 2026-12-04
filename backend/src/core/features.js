@@ -13,11 +13,14 @@ import { cashRoutes } from './cash-register/cash.routes.js';
 import { expensesRoutes } from './expenses/expenses.routes.js';
 import { staffRoutes } from './staff/staff.routes.js';
 import { reportsRoutes } from './reports/reports.routes.js';
+import { branchesRoutes } from './businesses/branches.routes.js';
+import { integrationsRoutes } from '../integrations/integration-hub/integrations.routes.js';
 import { dashboardRoutes } from './dashboard/dashboard.routes.js';
 import { devicesRoutes } from './devices/devices.routes.js';
 import { filesRoutes } from './files/files.routes.js';
 import { importExportRoutes } from './import-export/importExport.routes.js';
 import { supportRoutes } from './support/support.routes.js';
+import { promotionsRoutes } from './billing/promotions.routes.js';
 
 export function coreFeatureMounts() {
   return [
@@ -29,6 +32,7 @@ export function coreFeatureMounts() {
     ['/customers', customersRoutes, { modules: ['customers'] }],
     ['/crm', crmRoutes, { modules: ['crm', 'customers'] }],
     ['/orders', ordersRoutes, { modules: ['orders'], sell: true }],
+    ['/promotions', promotionsRoutes, { modules: ['promotions'], sell: true }],
     ['/payments', paymentsRoutes, { modules: ['orders', 'payments'], sell: true }],
     ['/invoices', invoicesRoutes, { modules: ['orders', 'billing'] }],
     ['/cash', cashRoutes, { modules: ['cash', 'orders'], sell: true }],
@@ -38,6 +42,8 @@ export function coreFeatureMounts() {
     ['/dashboard', dashboardRoutes, { always: true }],
     ['/devices', devicesRoutes, { modules: ['devices'] }],
     ['/files', filesRoutes, { modules: ['files'] }],
+    ['/integrations', integrationsRoutes, { modules: ['integrations'] }],
+    ['/branches', branchesRoutes, { modules: ['multiBranch'] }],
     ['/import-export', importExportRoutes, { modules: ['importExport'], always: true }],
     ['/support', supportRoutes, { always: true }],
   ];

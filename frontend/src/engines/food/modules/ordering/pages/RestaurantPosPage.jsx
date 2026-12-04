@@ -32,6 +32,9 @@ import { ReasonModal } from '../components/ReasonModal.jsx';
 import { TableView, primaryBtn, toolBtn } from '../components/TableView.jsx';
 import { CustomerPicker } from '../components/CustomerPicker.jsx';
 import { MoveItemsModal } from '../components/MoveItemsModal.jsx';
+import { KITCHEN_FIRST, readyToBill } from '../utils/kitchenStage.js';
+import { TaxSetupNotice } from '../../../../../shared/pos/TaxSetupNotice.jsx';
+import { taxRowLabel } from '../../../../../shared/utils/taxTerms.js';
 
 const SELLABLE = ['MENU_ITEM', 'GOODS', 'BUNDLE'];
 const OPEN_STATUSES = ['OPEN', 'HELD', 'PARTIALLY_PAID'];
@@ -46,7 +49,9 @@ const searchBox = 'h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-
  * printed, paid), plus running takeaway / delivery / tab bills. Tap a table → menu and ticket for that table:
  * add items per seat and course → "Send to kitchen" (or hold later courses and fire them), repeat a round,
  * comp or void lines, print the guest check, then Bill. Tabs stay open like tables.
- * Takeaway / counter / delivery: pay first, the kitchen ticket goes out with the paid order.
+ * Takeaway / delivery (restaurants with the Table View): "Send to kitchen" opens the bill and it shows as a card on
+ * the Table View whose status follows the KDS (sent → accepted → preparing → ready → served / delivered); then Bill.
+ * "Pay now" still takes payment first. Counter sales (and food businesses without tables) pay first as before.
  */
 export function RestaurantPosPage() {
   const { ent, can, hasModule, businesses, selectBusiness } = useAuth();
@@ -111,6 +116,8 @@ export function RestaurantPosPage() {
   const courses = useCourses(orderId, s.orderType === 'DINE_IN');
   const o = order.data || null;
   const keepsOpen = s.orderType === 'DINE_IN' || s.orderType === 'TAB';
+  // Takeaway / delivery go to the kitchen first and are billed when served (needs the Table View to track them).
+  const kitchenFirst = hasTables && KITCHEN_FIRST.includes(s.orderType);
   const showTables = s.orderType === 'DINE_IN' && hasTables && !s.tableId && !s.orderId;
   const openOrders = useOpenOrders(showTables);
 
@@ -136,6 +143,14 @@ export function RestaurantPosPage() {
   const backToTables = () => { setError(null); setViewTableId(null); s.setOrderType('DINE_IN'); s.leaveTable(); setParams({}); };
   const fail = (e) => setError(e);
   const goToBill = (b) => (OPEN_STATUSES.includes(b.status) ? openBill(b) : nav(`/billing?order=${b.id}`));
+  /** Table View card: still cooking → back into the ticket (add items); served / delivered or paid → billing. */
+  const openCard = (b) => (b.status === 'PAID' || readyToBill(b) ? nav(`/billing?order=${b.id}`) : openBill(b));
+  const serve = useMutation({
+    mutationFn: (b) => orderingApi.serveOrder(b.id),
+    onMutate: () => setError(null),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['orders', 'open', 'pos'] }); qc.invalidateQueries({ queryKey: ['food', 'kots'] }); },
+    onError: fail,
+  });
 
   /** Bill-number lookup from the top bar: open bills load into the POS, closed ones open in Billing. */
   const findBill = useMutation({
@@ -187,10 +202,15 @@ export function RestaurantPosPage() {
       const lines = linesForApi();
       s.setOrderId(id); // the bill exists now, even if adding the items still needs an ID check or a manager
       const data = await idCheck.run(() => override.run((headers) => orderingApi.addLines({ id, lines, sendToKitchen: send, headers })), { orderId: id });
-      return { id, data };
+      return { id, data, toTables: kitchenFirst && send };
     },
     onMutate: () => setError(null),
-    onSuccess: ({ id, data }) => { s.clearDraft(); s.setOrderId(id); refresh(id, data); },
+    onSuccess: ({ id, data, toTables }) => {
+      s.clearDraft(); refresh(id, data);
+      qc.invalidateQueries({ queryKey: ['orders', 'open', 'pos'] });
+      // Takeaway / delivery: back to the Table View, where the order now shows as a card with its kitchen status.
+      if (toTables) { setTabName(''); backToTables(); } else s.setOrderId(id);
+    },
     onError: fail,
   });
   const fire = useMutation({ mutationFn: (course) => orderingApi.fire({ id: orderId, course }), onSuccess: () => refresh(orderId), onError: fail });
@@ -269,7 +289,8 @@ export function RestaurantPosPage() {
           {(error || floor.error) && <div className="px-5 pt-3"><ErrorText error={error || floor.error} /></div>}
           <TableView areas={floor.data || []} tables={tables} openOrders={openOrders.data || []} orderTypes={orderTypes} currency={cur}
             canManageFloor={can('food.floor.manage')} canMove={can('food.table.manage')} hasReservations={hasModule('reservations')}
-            onOpenTable={selectTable} onOpenOrder={openBill} onNew={startNew} onView={(t) => setViewTableId(t.id)} onMove={(t) => setMoveFrom({ orderId: t.order.id, table: t })}
+            onServe={hasModule('kds') && (can('food.kds.update') || can('food.table.manage')) ? (b) => serve.mutate(b) : undefined} servingId={serve.isPending ? serve.variables?.id : null}
+            onOpenTable={selectTable} onOpenOrder={openCard} onNew={startNew} onView={(t) => setViewTableId(t.id)} onMove={(t) => setMoveFrom({ orderId: t.order.id, table: t })}
             onPrint={(id) => prebill.mutate(id, { onError: fail })} printingId={prebill.isPending ? prebill.variables : null}
             onRefresh={() => { floor.refetch(); openOrders.refetch(); }} refreshing={floor.isFetching}
             onAddTable={() => nav('/floor-plan')} onReservations={() => nav('/reservations')} />
@@ -320,13 +341,15 @@ export function RestaurantPosPage() {
                 <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{money(preview.subtotalCents, cur)}</dd></div>
                 {preview.discountTotalCents > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">− {money(preview.discountTotalCents, cur)}</dd></div>}
                 {preview.serviceChargeCents > 0 && <div className="flex justify-between"><dt>Service charge</dt><dd className="tabular-nums">{money(preview.serviceChargeCents, cur)}</dd></div>}
-                <div className="flex justify-between"><dt>Tax</dt><dd className="tabular-nums">{money(preview.taxCents, cur)}</dd></div>
+                <div className="flex justify-between"><dt>{taxRowLabel(ent, ent.settings?.pricesIncludeTax)}</dt><dd className="tabular-nums">{money(preview.taxCents, cur)}</dd></div>
                 <div className="flex justify-between pt-1 text-base font-bold text-slate-900 dark:text-white"><dt>Total</dt><dd className="tabular-nums">{money(totalCents, cur)}</dd></div>
               </dl>
+              <TaxSetupNotice products={products} ent={ent} canManage={can('tax.rate.manage')} />
               {error && <div className="px-3"><ErrorText error={error} /></div>}
               <div className="grid grid-cols-2 gap-1.5 p-3 pt-2">
-                {keepsOpen ? <>
-                  <Button className="col-span-2" disabled={!s.draft.length} loading={save.isPending && save.variables?.send} onClick={() => save.mutate({ send: true })}>{s.orderType === 'TAB' ? 'Add to tab & send to kitchen' : 'Place order & send to kitchen'}</Button>
+                {keepsOpen || kitchenFirst ? <>
+                  <Button className="col-span-2" disabled={!s.draft.length} loading={save.isPending && save.variables?.send} onClick={() => save.mutate({ send: true })}>{s.orderType === 'TAB' ? 'Add to tab & send to kitchen' : kitchenFirst ? (o ? 'Add & send to kitchen' : 'Send to kitchen') : 'Place order & send to kitchen'}</Button>
+                  {kitchenFirst && !o && <Button size="sm" variant="secondary" className="col-span-2" disabled={!s.draft.length} loading={charge.isPending} onClick={() => setModal('pay')}>Pay now {money(preview.totalCents, cur)} & send</Button>}
                   {s.orderType === 'DINE_IN' && coursesOn && <Button size="sm" variant="secondary" disabled={!s.draft.length} loading={save.isPending && !save.variables?.send} onClick={() => save.mutate({ send: false })}>Hold (fire later)</Button>}
                   {heldCount > 0 && <Button size="sm" variant="secondary" loading={sendHeld.isPending} onClick={() => sendHeld.mutate()}>Send held ({heldCount})</Button>}
                   <Button size="sm" variant="secondary" disabled={!o || s.draft.length > 0} loading={repeat.isPending} onClick={() => repeat.mutate()}>Repeat round</Button>

@@ -13,11 +13,14 @@ export const updateBusinessBody = z.object({
   name: z.string().trim().min(2).max(120), legalName: z.string().max(160).nullable(), email: z.string().email().nullable(), phone: z.string().max(30).nullable(),
   address, timezone: z.string().max(60), taxId: z.string().max(40).nullable(), logoUrl: z.string().url().nullable(),
 }).partial();
+const loyaltySettings = z.object({ pointsPerUnit: z.number().min(0).max(100), pointValueCents: z.number().int().min(0).max(1000), minRedeemPoints: z.number().int().min(0).max(1e6).optional() }).strict();
 export const updateSettingsBody = z.object({
   pricesIncludeTax: z.boolean(), defaultTaxGroupId: z.string().uuid().nullable(), serviceChargeRate: z.number().min(0).max(30),
   maxDiscountPercent: z.number().min(0).max(100), roundingIncrementCents: z.number().int().min(1).max(100),
   receiptHeader: z.string().max(500).nullable(), receiptFooter: z.string().max(500).nullable(),
   invoicePrefix: z.string().regex(/^[A-Z0-9]{1,8}$/), orderPrefix: z.string().regex(/^[A-Z0-9]{1,8}$/),
-  unitSystem: z.enum(['imperial', 'metric']), theme: z.record(z.any()), data: z.record(z.any()),
+  unitSystem: z.enum(['imperial', 'metric']), theme: z.record(z.any()),
+  // Free-form settings; known keys are checked (loyalty: points per 1.00 spent, value of one point in cents).
+  data: z.record(z.any()).superRefine((d, c) => { if (d.loyalty !== undefined && !loyaltySettings.safeParse(d.loyalty).success) c.addIssue({ code: 'custom', path: ['loyalty'], message: 'Points per 1.00 must be 0-100 and point value 0-1000 cents.' }); }),
 }).partial();
 export const moduleToggleBody = z.object({ enabled: z.boolean() });

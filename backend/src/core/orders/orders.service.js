@@ -7,6 +7,7 @@ import { requirePermissionOrOverride } from '../roles-permissions/overrides.serv
 import { ordersRepository as repo } from './orders.repository.js';
 import { buildLines, enforceDiscountLimit, repriceOrder, serviceChargeFor } from './orders.pricing.js';
 import { runOrderHooks } from './orders.hooks.js';
+import { usableCoupon } from '../billing/promotions.service.js';
 
 export const EDITABLE = ['OPEN', 'HELD'];
 export const PAYABLE = ['OPEN', 'HELD', 'PARTIALLY_PAID'];
@@ -24,6 +25,12 @@ async function resolveCustomer(tx, ctx, customerId) {
   const c = await repo.customer(tx, ctx, customerId);
   if (!c) throw new NotFoundError('Customer');
   return c;
+}
+
+/** A coupon typed at the till must actually apply (minimum spend met), otherwise say why. */
+export function assertCouponCounts(order) {
+  const c = (order.promotions || []).find((p) => p.kind === 'coupon');
+  if (c && !c.savingsCents) throw new BusinessRuleError(c.note || `Coupon ${c.code} does not apply to this bill.`, 'COUPON_MIN_SPEND');
 }
 
 /** Inserts priced lines (no totals yet — call repriceOrder after). */
@@ -65,10 +72,30 @@ export async function createOrderTx(tx, ctx, input) {
   });
   await runOrderHooks('afterCreate', ctx, tx, ctx, order, input);
   if (input.lines?.length) await insertLines(tx, ctx, order, input.lines, { send: input.sendToKitchen });
-  await repriceOrder(tx, ctx, order.id, { checkDiscount: !!input.billDiscount });
+  if (input.couponCode) {
+    const c = await usableCoupon(tx, ctx, input.couponCode, { orderId: order.id });
+    await repo.update(tx, ctx, order.id, { couponId: c.id, couponCode: c.code });
+  }
+  const priced = await repriceOrder(tx, ctx, order.id, { checkDiscount: !!input.billDiscount });
+  assertCouponCounts(priced);
   await logChange(tx, ctx, 'order', order.id, 'insert', { number });
   await emitEvent(tx, ctx, 'order.created', { orderId: order.id, number, orderType: order.orderType, tableId: order.tableId });
   return { order: await repo.get(tx, ctx, order.id), replay: false };
+}
+
+/**
+ * Sends the order's unsent active lines (all, or `lineIds`) to the kitchen inside an existing transaction.
+ * Returns the lines sent (empty when nothing was waiting). Used by send and by engines (e.g. kiosk orders fired on payment).
+ */
+export async function sendLinesTx(tx, ctx, order, lineIds) {
+  const lines = order.lines || (await repo.get(tx, ctx, order.id)).lines;
+  const pending = lines.filter((l) => l.status === 'ACTIVE' && !l.sentAt && (!lineIds || lineIds.includes(l.id)));
+  if (!pending.length) return [];
+  const now = new Date();
+  for (const l of pending) await repo.updateLine(tx, ctx, l.id, { sentAt: now, kitchenStatus: 'sent' });
+  await runOrderHooks('afterSend', ctx, tx, ctx, order, pending);
+  await emitEvent(tx, ctx, 'order.sent', { orderId: order.id, lineIds: pending.map((l) => l.id) });
+  return pending;
 }
 
 /** Split by items inside an existing transaction (used by split and by engines, e.g. split by seat). */
@@ -117,6 +144,12 @@ export const orderRecords = {
   /** Move lines to another open bill (engines: move items between tables). Call reprice on both bills after. */
   moveLines: (tx, ctx, lineIds, toOrderId) => repo.moveLines(tx, ctx, lineIds, toOrderId),
   reprice: (tx, ctx, id) => repriceOrder(tx, ctx, id),
+  /** Re-prices every open, unpaid bill (after a tax rate or group change, so running bills show the new tax). */
+  repriceOpen: async (tx, ctx) => {
+    const ids = await repo.openUnpaidIds(tx, ctx);
+    for (const id of ids) await repriceOrder(tx, ctx, id);
+    return ids.length;
+  },
 };
 
 export const ordersService = {
@@ -213,13 +246,21 @@ export const ordersService = {
     await writeAudit(tx, ctx, 'order.discount.applied', { entity: 'order', entityId: id, before: { type: order.billDiscountType, value: order.billDiscountValue }, after: discount });
   }, { statuses: PAYABLE }),
 
+  /** Apply (code) or take off (null) a store coupon; replaces a manual bill discount. */
+  coupon: (ctx, id, { code }) => mutate(ctx, id, async (tx, order) => {
+    if (!code) {
+      await repo.update(tx, ctx, id, { couponId: null, couponCode: null });
+      await repriceOrder(tx, ctx, id);
+      return;
+    }
+    const c = await usableCoupon(tx, ctx, code, { orderId: id });
+    await repo.update(tx, ctx, id, { couponId: c.id, couponCode: c.code, billDiscountType: null, billDiscountValue: null, discountReason: null });
+    assertCouponCounts(await repriceOrder(tx, ctx, id));
+    await writeAudit(tx, ctx, 'order.coupon.applied', { entity: 'order', entityId: id, after: { code: c.code }, before: { type: order.billDiscountType, value: order.billDiscountValue } });
+  }, { statuses: PAYABLE }),
+
   send: (ctx, id, { lineIds }) => mutate(ctx, id, async (tx, order) => {
-    const pending = order.lines.filter((l) => l.status === 'ACTIVE' && !l.sentAt && (!lineIds || lineIds.includes(l.id)));
-    if (!pending.length) throw new BusinessRuleError('Nothing new to send.', 'NOTHING_TO_SEND');
-    const now = new Date();
-    for (const l of pending) await repo.updateLine(tx, ctx, l.id, { sentAt: now, kitchenStatus: 'sent' });
-    await runOrderHooks('afterSend', ctx, tx, ctx, order, pending);
-    await emitEvent(tx, ctx, 'order.sent', { orderId: id, lineIds: pending.map((l) => l.id) });
+    if (!(await sendLinesTx(tx, ctx, order, lineIds)).length) throw new BusinessRuleError('Nothing new to send.', 'NOTHING_TO_SEND');
   }, { statuses: PAYABLE }),
 
   hold: (ctx, id, { label }) => mutate(ctx, id, async (tx, order) => {

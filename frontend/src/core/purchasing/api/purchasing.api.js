@@ -14,4 +14,9 @@ export const purchasingApi = {
   close: async ({ id, note }) => (await api.post(`/purchasing/orders/${id}/close`, { note })).data,
   /** Stock in. `key` is the idempotency key for this receive dialog, so a retry or double click never doubles stock. */
   receive: async ({ id, key, ...body }) => (await api.post(`/purchasing/orders/${id}/receive`, body, { idempotent: key || true })).data,
+  /** Delivery without a purchase order (direct store delivery). Idempotency key: a retry never doubles stock. */
+  receiveDelivery: async ({ key, ...body }) => (await api.post('/purchasing/receipts', body, { idempotent: key || true })).data,
+  receipts: async () => (await api.get('/purchasing/receipts')).data,
+  reorderSuggestions: async (productIds) => (await api.get('/purchasing/reorder', { query: productIds?.length ? { productIds: productIds.join(',') } : {} })).data,
+  createReorder: async (lines) => (await api.post('/purchasing/reorder', { lines })).data,
 };

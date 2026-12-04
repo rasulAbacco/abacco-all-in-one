@@ -24,6 +24,23 @@ export const purchasingRepository = {
     for (const l of lines) await tx.poLine.create({ data: { ...l, poId, accountId: ctx.accountId, businessId: ctx.businessId } });
   },
   addReceived: (tx, ctx, id, quantity) => tx.poLine.updateMany({ where: scope(ctx, { id }), data: { receivedQty: { increment: quantity } } }),
+  /** Where each item last came from (a PO line or a delivery without PO), with that cost: the default supplier when reordering. */
+  lastSources: (tx, ctx, productIds) => (productIds.length ? tx.$queryRaw`
+    SELECT DISTINCT ON (x.product_id) x.product_id AS "productId", x.supplier_id AS "supplierId", s.name AS "supplierName", x.unit_cost_cents::bigint AS "unitCostCents"
+    FROM (
+      SELECT pl.product_id, po.supplier_id, pl.unit_cost_cents, po.created_at AS at FROM core.po_lines pl JOIN core.purchase_orders po ON po.id = pl.po_id
+       WHERE pl.business_id = ${ctx.businessId}::uuid AND po.status <> 'cancelled' AND pl.product_id = ANY(${productIds}::uuid[])
+      UNION ALL
+      SELECT rl.product_id, gr.supplier_id, rl.unit_cost_cents, gr.created_at FROM core.receipt_lines rl JOIN core.goods_receipts gr ON gr.id = rl.receipt_id
+       WHERE rl.business_id = ${ctx.businessId}::uuid AND rl.product_id = ANY(${productIds}::uuid[])
+    ) x JOIN core.suppliers s ON s.id = x.supplier_id AND s.is_active = true AND s.deleted_at IS NULL
+    ORDER BY x.product_id, x.at DESC` : []),
+  /** Quantities already on order (open POs) per item, so a reorder does not double up. */
+  onOrder: (tx, ctx, productIds) => (productIds.length ? tx.$queryRaw`
+    SELECT pl.product_id AS "productId", SUM(pl.quantity - pl.received_qty)::float AS quantity
+    FROM core.po_lines pl JOIN core.purchase_orders po ON po.id = pl.po_id
+    WHERE pl.business_id = ${ctx.businessId}::uuid AND po.status IN ('draft', 'submitted', 'approved', 'ordered', 'partial') AND pl.product_id = ANY(${productIds}::uuid[])
+    GROUP BY pl.product_id` : []),
   products: (tx, ctx, ids) => tx.product.findMany({ where: { id: { in: ids }, businessId: ctx.businessId, deletedAt: null }, select: { id: true, name: true, unit: true, kind: true } }),
   createReceipt: (tx, ctx, data) => tx.goodsReceipt.create({ data: { ...data, accountId: ctx.accountId, businessId: ctx.businessId } }),
   addReceiptLine: (tx, ctx, data) => tx.receiptLine.create({ data: { ...data, accountId: ctx.accountId, businessId: ctx.businessId } }),

@@ -17,7 +17,7 @@ const OVER_SHORT_ALERT_CENTS = 500;
 export async function resolveCashSession(tx, ctx, registerId, { required = false } = {}) {
   let s = null;
   if (registerId) s = await repo.openSessionFor(tx, ctx, registerId);
-  if (!s) s = await repo.openSessionByUser(tx, ctx, ctx.userId);
+  if (!s && ctx.userId) s = await repo.openSessionByUser(tx, ctx, ctx.userId);
   if (!s) { const any = await repo.anyOpenSession(tx, ctx); if (any.length === 1) [s] = any; }
   if (!s && required) throw new BusinessRuleError('Open the register (start a cash session) before taking cash.', 'REGISTER_CLOSED');
   return s;

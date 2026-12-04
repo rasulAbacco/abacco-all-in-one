@@ -22,6 +22,7 @@ import { DiscountModal } from '../components/DiscountModal.jsx';
 import { SplitModal } from '../components/SplitModal.jsx';
 import { TipAdjustModal } from '../components/TipAdjustModal.jsx';
 import { EmailReceipt } from '../components/EmailReceipt.jsx';
+import { taxRowLabel } from '../../../../../shared/utils/taxTerms.js';
 
 const kind = (t) => t.replace('_', ' ').toLowerCase();
 
@@ -138,7 +139,7 @@ function Bill({ id, onDone }) {
             <Row k="Subtotal" v={money(o.subtotalCents, cur)} />
             {(o.lineDiscountCents + o.billDiscountCents) > 0 && <Row k="Discounts & comps" v={`− ${money(o.lineDiscountCents + o.billDiscountCents, cur)}`} />}
             {o.serviceChargeCents > 0 && <Row k="Service charge" v={money(o.serviceChargeCents, cur)} />}
-            <Row k="Tax" v={money(o.taxCents, cur)} />
+            <Row k={taxRowLabel(cur, o.pricesIncludeTax)} v={money(o.taxCents, cur)} />
             {o.roundingCents ? <Row k="Rounding" v={money(o.roundingCents, cur)} /> : null}
             <Row k="Total" v={money(o.totalCents, cur)} strong />
             {o.paidCents > 0 && <Row k="Paid" v={money(o.paidCents, cur)} />}

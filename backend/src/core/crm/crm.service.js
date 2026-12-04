@@ -1,5 +1,6 @@
 import { withTenant } from '../../shared/db/transaction.js';
-import { NotFoundError } from '../../shared/errors/index.js';
+import { ForbiddenError, NotFoundError } from '../../shared/errors/index.js';
+import { recordCashMovement, resolveCashSession } from '../cash-register/cash.service.js';
 import { writeAudit } from '../audit/audit.service.js';
 import { postCustomerLedger } from '../customers/customers.service.js';
 import { crmRepository as repo } from './crm.repository.js';
@@ -18,8 +19,13 @@ export const crmService = {
   }),
   /** Manual ledger posting: due settlement (house payment) or loyalty adjustment. Payments reduce the balance. */
   postLedger: (ctx, customerId, { ledger, type, amount, note, method }) => withTenant(ctx, async (tx) => {
+    if (ledger === 'loyalty' && !ctx.modules.includes('loyalty')) throw new ForbiddenError('Loyalty is not enabled for this business.', 'MODULE_DISABLED');
+    if (ledger === 'house' && !ctx.modules.includes('houseAccounts')) throw new ForbiddenError('House accounts are not enabled for this business.', 'MODULE_DISABLED');
+    // Cash paid against a house account goes into the open drawer, so the count at close matches.
+    const session = ledger === 'house' && type === 'payment' && method === 'CASH' ? await resolveCashSession(tx, ctx, null, { required: true }) : null;
     const signed = type === 'payment' || type === 'redeem' ? -Math.abs(amount) : type === 'adjust' ? amount : Math.abs(amount);
     const entry = await postCustomerLedger(tx, ctx, { customerId, ledger, type, amount: signed, note: method ? `${note} (${method})` : note, refType: 'manual' });
+    if (session) await recordCashMovement(tx, ctx, session.id, { type: 'cash_in', amountCents: Math.abs(amount), reason: 'House account payment', refType: 'customer', refId: customerId });
     await writeAudit(tx, ctx, `crm.ledger.${ledger}.${type}`, { entity: 'customer', entityId: customerId, meta: { amount: signed, method } });
     return { data: entry };
   }),

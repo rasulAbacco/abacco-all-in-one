@@ -1,4 +1,9 @@
 export const businessesRepository = {
+  /** Stores this user can open (identity table, outside RLS), oldest first. Used by multi-branch. */
+  accessibleBusinesses: async (db, userId) => (await db.userBusinessAccess.findMany({
+    where: { userId, isActive: true, business: { isActive: true, deletedAt: null } },
+    select: { business: { select: { id: true, name: true, type: true, engine: true, accountId: true } } }, orderBy: { createdAt: 'asc' },
+  })).map((r) => r.business),
   findWithSettings: (db, id) => db.business.findUnique({ where: { id }, include: { settings: true } }),
   update: (db, id, data) => db.business.update({ where: { id }, data }),
   settings: (db, businessId) => db.businessSetting.findUnique({ where: { businessId } }),

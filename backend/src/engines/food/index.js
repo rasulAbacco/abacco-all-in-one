@@ -12,6 +12,7 @@ import { tipsRoutes } from './tips/tips.routes.js';
 import { foodSettingsRoutes } from './settings/settings.routes.js';
 import { restaurantReportsRoutes } from './restaurant-reports/restaurantReports.routes.js';
 import { wasteRoutes, deliveryRoutes, tabsRoutes, idCheckRoutes, safetyRoutes, productionRoutes } from './food.routes.js';
+import { kioskAdminRoutes, selfOrderRoutes } from './kiosk/kiosk.routes.js';
 import { registerFoodHooks } from './food.hooks.js';
 import { provisionFood } from './food.provisioning.js';
 import { resetDailyLimits } from './menu/menu.service.js';
@@ -37,6 +38,11 @@ export const foodEngine = {
     mount(v1, '/food/id-checks', idCheckRoutes, { modules: ['ageCheck'], sell: true });
     mount(v1, '/food/safety', safetyRoutes, { modules: ['foodSafety'] });
     mount(v1, '/food/production', productionRoutes, { modules: ['production'] });
+    mount(v1, '/food/kiosk', kioskAdminRoutes, { modules: ['kiosk'] });
+  },
+  /** Public routes (before staff authentication): self-order kiosk and table QR, with their own credentials. */
+  mountPublic(v1) {
+    v1.use('/self-order', selfOrderRoutes);
   },
   register() {
     registerFoodHooks();

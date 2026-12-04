@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LuCheck } from 'react-icons/lu';
 import { Button, ErrorText, Modal } from '../../../shared/ui/index.jsx';
 import { CATEGORY_SWATCHES, normalizeHex, solid } from '../../../shared/utils/color.js';
+import { ImageField } from '../../../shared/components/ImageField.jsx';
 import { categorySchema, toCategoryBody, toCategoryForm } from '../validation/category.schema.js';
 
 const inputCls = 'w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--brand)]';
@@ -27,6 +28,7 @@ export function CategoryFormModal({ category, parentId, parents, nextOrder, busy
           </label>
           <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700 dark:text-slate-200">Order</span><input type="number" min="0" className={inputCls} {...form.register('sortOrder')} /></label>
         </div>
+        <Controller control={form.control} name="imageUrl" render={({ field }) => <ImageField label="Picture (shown on the till)" value={field.value} onChange={field.onChange} entity="category-image" entityId={category?.id} name={name || 'category'} />} />
         <Controller control={form.control} name="color" render={({ field }) => {
           const current = normalizeHex(field.value);
           return (

@@ -6,7 +6,7 @@ const cents = z.number().int().min(0).max(1e11);
 export const ORDER_TYPES = ['COUNTER', 'DINE_IN', 'TAKEAWAY', 'DELIVERY', 'TAB', 'ONLINE', 'PICKUP', 'ROOM_CHARGE', 'WHOLESALE', 'SERVICE'];
 export const ORDER_STATUSES = ['OPEN', 'HELD', 'PARTIALLY_PAID', 'PAID', 'VOIDED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'MERGED'];
 // EBT_SNAP pays only for SNAP-eligible items (product attribute `snap`); EBT_CASH is a general benefit tender.
-export const PAYMENT_METHODS = ['CASH', 'CARD', 'UPI', 'MOBILE_WALLET', 'CHECK', 'GIFT_CARD', 'HOUSE_ACCOUNT', 'LOYALTY', 'STORE_CREDIT', 'BANK_TRANSFER', 'EBT_SNAP', 'EBT_CASH', 'OTHER'];
+export const PAYMENT_METHODS = ['CASH', 'CARD', 'UPI', 'MOBILE_WALLET', 'CHECK', 'GIFT_CARD', 'HOUSE_ACCOUNT', 'LOYALTY', 'STORE_CREDIT', 'BANK_TRANSFER', 'EBT_SNAP', 'EBT_CASH', 'MARKETPLACE', 'OTHER'];
 
 export const lineInput = z.object({
   productId: uuid.nullable().optional(), variantId: uuid.nullable().optional(),
@@ -25,7 +25,7 @@ export const createOrderBody = z.object({
   tableId: uuid.nullable().optional(), guests: z.number().int().min(0).max(500).optional(), registerId: uuid.nullable().optional(),
   customerId: uuid.nullable().optional(), customerName: z.string().max(120).optional(), customerPhone: z.string().max(30).optional(),
   notes: z.string().max(1000).optional(), holdLabel: z.string().max(60).optional(), lines: z.array(lineInput).max(500).default([]),
-  billDiscount: billDiscount.optional(), serviceChargeRate: z.number().min(0).max(50).optional(), extraChargesCents: cents.default(0),
+  billDiscount: billDiscount.optional(), couponCode: z.string().trim().min(1).max(30).optional(), serviceChargeRate: z.number().min(0).max(50).optional(), extraChargesCents: cents.default(0),
   deliveryChannelId: uuid.nullable().optional(), externalRef: z.string().max(80).optional(), meta: z.record(z.any()).default({}),
   sendToKitchen: z.boolean().default(false), wasOffline: z.boolean().default(false), soldAt: z.string().datetime().optional(),
 });
@@ -40,6 +40,7 @@ export const updateLineBody = z.object({ quantity: z.number().positive().max(100
 export const compBody = z.object({ reason: z.string().trim().min(2).max(200) });
 export const voidBody = z.object({ reason: z.string().trim().min(2).max(200) });
 export const discountBody = z.object({ discount: billDiscount });
+export const couponBody = z.object({ code: z.string().trim().min(1).max(30).nullable() });
 export const holdBody = z.object({ label: z.string().trim().max(60).optional() });
 export const splitBody = z.object({ lineIds: z.array(uuid).min(1).max(200) });
 export const mergeBody = z.object({ sourceOrderIds: z.array(uuid).min(1).max(20) });
@@ -63,4 +64,4 @@ export const exchangeBody = z.object({
   differenceMethod: z.enum(['CASH', 'CARD', 'UPI', 'MOBILE_WALLET', 'STORE_CREDIT']).default('CASH'),
 });
 export const orderListQuery = listQuery.extend({ status: z.string().max(120).optional(), orderType: z.enum(ORDER_TYPES).optional(), from: z.string().optional(), to: z.string().optional(), tableId: uuid.optional(), customerId: uuid.optional(), registerId: uuid.optional() });
-export const giftCardBody = z.object({ code: z.string().trim().min(4).max(40), amountCents: z.number().int().positive().max(1e9), customerId: uuid.nullable().optional() });
+export const giftCardBody = z.object({ code: z.string().trim().min(4).max(40), amountCents: z.number().int().positive().max(1e9), customerId: uuid.nullable().optional(), paidBy: z.enum(['CASH', 'CARD', 'COMPLIMENTARY']).default('CASH') });

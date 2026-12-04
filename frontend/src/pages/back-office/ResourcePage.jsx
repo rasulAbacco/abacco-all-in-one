@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../../shared/api/client.js';
 import { useApi } from '../../shared/hooks/useApi.js';
 import { useAuth } from '../../shared/auth/AuthContext.jsx';
 import { money, toCentsInput } from '../../shared/utils/format.js';
 import { Button, ErrorText, Input, Modal, PageHeader, Select, Spinner, Table } from '../../shared/ui/index.jsx';
+import { ImageField, Thumb } from '../../shared/components/ImageField.jsx';
 
 /**
  * Config-driven list + create/edit screen used for the basic CRUD of all platforms (products, customers,
  * suppliers, rooms, licences, patients …). Each resource lists its endpoint, columns and form fields.
- * Field types: text, email, number, money (cents), date, checkbox, select (options | optionsFrom), textarea.
+ * Field types: text, email, number, money (cents), date, checkbox, select (options | optionsFrom), textarea, image (picture upload).
  */
-function FieldInput({ field, value, onChange, options }) {
+function FieldInput({ field, value, onChange, options, record }) {
   const common = { label: field.label, required: field.required };
+  if (field.type === 'image') return <ImageField label={field.label} value={value} onChange={onChange} entity={field.entity} entityId={record?.id} name={record?.name} />;
   if (field.type === 'checkbox') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />{field.label}</label>;
   if (field.type === 'select') return <Select {...common} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} options={[{ value: '', label: field.placeholder || '—' }, ...(options || field.options || [])]} />;
   if (field.type === 'textarea') return <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700 dark:text-slate-200">{field.label}</span><textarea className="w-full rounded-xl border border-slate-300 dark:border-white/15 px-3 py-2" rows={3} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
@@ -53,7 +56,7 @@ export function ResourceForm({ fields, initial, onSubmit, onCancel, submitLabel 
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((f) => (f.section
           ? <h4 key={f.key} className="pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:col-span-2 dark:text-slate-400">{f.section}</h4>
-          : <div key={f.key} className={f.wide || f.type === 'textarea' ? 'sm:col-span-2' : ''}><FieldInput field={f} value={f.attr ? values.attributes?.[f.attr] : values[f.key]} options={opts[f.key]}
+          : <div key={f.key} className={f.wide || f.type === 'textarea' ? 'sm:col-span-2' : ''}><FieldInput field={f} value={f.attr ? values.attributes?.[f.attr] : values[f.key]} options={opts[f.key]} record={values}
             onChange={(v) => setValues((s) => (f.attr ? { ...s, attributes: { ...(s.attributes || {}), [f.attr]: v } } : { ...s, [f.key]: v }))} /></div>))}
       </div>
       <ErrorText error={error} />
@@ -65,6 +68,7 @@ export function ResourceForm({ fields, initial, onSubmit, onCancel, submitLabel 
 
 export function ResourcePage({ config }) {
   const { can, ent } = useAuth();
+  const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null); // {} for new, row for edit
   const list = useApi(() => api.get(config.endpoint, { query: { ...(config.query || {}), ...(config.searchParam && q ? { [config.searchParam]: q } : {}) }, base: config.base }).then((r) => (config.pick ? config.pick(r) : Array.isArray(r.data) ? r.data : r.data?.data || [])), [config.endpoint, q]);
@@ -73,7 +77,7 @@ export function ResourcePage({ config }) {
   const formFields = useMemo(() => [...((editingId && config.editFields) || config.fields || []), ...(config.extraFields?.(ent) || [])], [editingId, config, ent]);
   const canCreate = config.fields && (!config.createPerm || can(config.createPerm));
   const canEdit = config.editable !== false && config.fields && (!config.editPerm || can(config.editPerm || config.createPerm));
-  const cols = config.columns.map((c) => (c.money ? { ...c, right: true, render: (r) => money(r[c.key], ent?.currency) } : c));
+  const cols = config.columns.map((c) => (c.money ? { ...c, right: true, render: (r) => money(r[c.key], ent?.currency) } : c.image ? { ...c, render: (r) => <Thumb url={r[c.key]} name={r.name} size="h-9 w-9" /> } : c));
   const save = async (body) => {
     if (editing?.[config.rowKey || 'id']) await api.patch(`${config.updateEndpoint || config.endpoint}/${editing[config.rowKey || 'id']}`, config.toUpdate ? config.toUpdate(body) : body, { base: config.base });
     else await api.post(config.createEndpoint || config.endpoint, config.toCreate ? config.toCreate(body) : body, { base: config.base, idempotent: config.idempotent });
@@ -87,7 +91,7 @@ export function ResourcePage({ config }) {
         {config.actions}
       </>} />
       <ErrorText error={list.error} />
-      {list.loading ? <Spinner /> : <div className="rounded-2xl border bg-white dark:bg-[#151918] p-2"><Table columns={cols} rows={list.data} rowKey={config.rowKey || 'id'} empty={config.empty} onRowClick={config.onRowClick || (canEdit ? (r) => setEditing(config.toForm ? config.toForm(r) : r) : undefined)} /></div>}
+      {list.loading ? <Spinner /> : <div className="rounded-2xl border bg-white dark:bg-[#151918] p-2"><Table columns={cols} rows={list.data} rowKey={config.rowKey || 'id'} empty={config.empty} onRowClick={config.onRowClick || (config.rowLink ? (r) => navigate(config.rowLink(r)) : null) || (canEdit ? (r) => setEditing(config.toForm ? config.toForm(r) : r) : undefined)} /></div>}
       <Modal open={!!editing} wide title={editing?.[config.rowKey || 'id'] ? `Edit ${config.singular || 'record'}` : `New ${config.singular || 'record'}`} onClose={() => setEditing(null)}>
         {editing && <ResourceForm fields={formFields} initial={editing} onSubmit={save} onCancel={() => setEditing(null)} />}
       </Modal>

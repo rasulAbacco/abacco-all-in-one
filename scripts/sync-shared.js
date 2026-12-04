@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pairs = [
   ['backend/src/shared/pricing/pricing.js', 'frontend/src/shared/utils/pricing.js'],
+  ['backend/src/shared/pricing/promotions.js', 'frontend/src/shared/utils/promotions.js'],
   ['backend/src/shared/utils/barcode.js', 'frontend/src/shared/utils/barcode.js'],
   ['backend/src/shared/config/businessTypes.js', 'frontend/src/shared/config/businessTypes.js'],
   ['backend/src/shared/config/modules.js', 'frontend/src/shared/config/modules.js'],

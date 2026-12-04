@@ -13,7 +13,9 @@ import { createOrderTx, assertStatus, PAYABLE } from '../orders/orders.service.j
 import { finalizeOrder } from '../orders/orders.finalize.js';
 
 /** Methods that do not need a payment_methods_config row (internal tenders). */
-const INTERNAL = ['LOYALTY', 'STORE_CREDIT', 'EXCHANGE'];
+// Internal settlements (no payment-method switch): loyalty, store credit, exchange credit, and orders a delivery
+// marketplace collects from the customer and settles with the store (MARKETPLACE).
+const INTERNAL = ['LOYALTY', 'STORE_CREDIT', 'EXCHANGE', 'MARKETPLACE'];
 
 /** SNAP-eligible total of an order's active lines (products flagged attributes.snap) minus SNAP already paid on it. */
 export async function snapRoomCents(tx, ctx, order, orderId) {
@@ -74,6 +76,7 @@ export async function takePaymentsTx(tx, ctx, orderId, tenders, { customerId, so
       const cfg = configs.get(t.method);
       if (!cfg || !cfg.isActive) throw new BusinessRuleError(`${t.method} payments are not enabled for this business.`, 'PAYMENT_METHOD_DISABLED', { method: t.method });
     }
+    if (t.method === 'MARKETPLACE' && !order.meta?.marketplace) throw new BusinessRuleError('Only marketplace orders are settled by the marketplace.', 'PAYMENT_METHOD_DISABLED', { method: t.method });
     if (due <= 0) throw new BusinessRuleError('The bill is already fully paid.', 'OVERPAYMENT');
     let applied = t.amountCents; let tendered = null; let changeCents = 0;
     if (t.method === 'CASH') {
@@ -186,10 +189,18 @@ export const paymentsService = {
     if (!card) throw new NotFoundError('Gift card');
     return { data: card };
   }),
-  issueGiftCard: (ctx, { code, amountCents, customerId }) => withTenant(ctx, async (tx) => {
+  /** Sells (or gives) a gift card: cash paid for it goes into the open drawer; card and complimentary are recorded. */
+  issueGiftCard: (ctx, { code, amountCents, customerId, paidBy = 'CASH' }) => withTenant(ctx, async (tx) => {
     if (await tx.giftCard.findFirst({ where: { businessId: ctx.businessId, code } })) throw new BusinessRuleError('That gift card code already exists.', 'GIFT_CARD_EXISTS');
-    const res = await giftCardCredit(tx, ctx, { code, amount: amountCents, refType: 'issue', customerId });
-    await writeAudit(tx, ctx, 'giftcard.issued', { entity: 'gift_card', entityId: code, after: { amountCents } });
+    const session = paidBy === 'CASH' ? await resolveCashSession(tx, ctx, null, { required: true }) : null;
+    const res = await giftCardCredit(tx, ctx, { code, amount: amountCents, refType: `issue:${paidBy.toLowerCase()}`, customerId });
+    if (session) await recordCashMovement(tx, ctx, session.id, { type: 'cash_in', amountCents, reason: `Gift card ${code} sold`, refType: 'gift_card', refId: code });
+    await writeAudit(tx, ctx, 'giftcard.issued', { entity: 'gift_card', entityId: code, after: { amountCents, paidBy } });
     return { data: res };
+  }),
+  giftCards: (ctx, { q }) => withTenant(ctx, async (tx) => {
+    const rows = await tx.giftCard.findMany({ where: { businessId: ctx.businessId, ...(q ? { code: { contains: q, mode: 'insensitive' } } : {}) }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const out = rows.map((c) => ({ ...c, balanceCents: Number(c.balanceCents) }));
+    return { data: out, summary: { cards: out.length, outstandingCents: out.reduce((t, c) => t + c.balanceCents, 0) } };
   }),
 };

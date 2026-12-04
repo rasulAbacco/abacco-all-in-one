@@ -17,3 +17,14 @@ filesRoutes.get('/:id', h(async (req, res) => {
   res.send(buffer);
 }));
 filesRoutes.delete('/:id', h(async (req, res) => res.json(await s.remove(req.ctx, req.params.id))));
+
+/** Public pictures (items and categories) for the till, shelf screens and receipts: images only, no tenant data. */
+export const mediaRoutes = Router();
+mediaRoutes.get('/:id', h(async (req, res) => {
+  const { file, buffer } = await s.media(req.params.id);
+  res.setHeader('Content-Type', file.mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.send(buffer);
+}));

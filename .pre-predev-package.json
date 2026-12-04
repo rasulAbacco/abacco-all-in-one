@@ -1,0 +1,63 @@
+{
+  "name": "@abacco/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Abacco modular monolith API (Express + Prisma)",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
+    "cron": "node src/cron.js",
+    "prisma:generate": "prisma generate --schema prisma/main/schema && prisma generate --schema prisma/health/schema",
+    "db:migrate:main": "node scripts/migrate.js main",
+    "db:migrate:health": "node scripts/migrate.js health",
+    "db:migrate": "npm run db:migrate:main && npm run db:migrate:health",
+    "db:migrate:dev:main": "node scripts/migrate.js main dev",
+    "db:migrate:dev:health": "node scripts/migrate.js health dev",
+    "db:seed": "node --env-file-if-exists=.env prisma/seed/index.js",
+    "seed:catalog": "node --env-file-if-exists=.env prisma/seed/catalog/index.js",
+    "seed:restaurant": "node --env-file-if-exists=.env prisma/seed/catalog/index.js --platform restaurant",
+    "seed:supermarket": "node --env-file-if-exists=.env prisma/seed/catalog/index.js --platform supermarket",
+    "db:setup": "npm run prisma:generate && npm run db:migrate && npm run db:seed",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src tests",
+    "openapi": "node scripts/build-openapi.js",
+    "docs:db": "node scripts/db-docs.js"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/client": "^6.19.3",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "bullmq": "^6.7.10",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "otplib": "^13.6.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "prisma": "^6.19.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4",
+    "uuid": "^14.0.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

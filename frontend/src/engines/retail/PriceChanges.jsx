@@ -4,7 +4,7 @@ import { useAuth } from '../../shared/auth/AuthContext.jsx';
 import { useApi } from '../../shared/hooks/useApi.js';
 import { dateTime, money, toCentsInput } from '../../shared/utils/format.js';
 import { Badge, Button, ErrorText, Input, Modal, PageHeader, Spinner, Table } from '../../shared/ui/index.jsx';
-import { ScanInput } from '../../shared/components/ScanInput.jsx';
+import { ItemPicker } from '../../shared/components/ItemPicker.jsx';
 import { printHtml } from '../../core/purchasing/utils/poDocument.js';
 import { shelfLabelsHtml } from './shelfLabels.js';
 
@@ -66,21 +66,6 @@ export function PriceChanges() {
         </div>)}
       {modal === 'new' && <BatchModal currency={cur} onClose={() => setModal(null)} onSaved={() => { setModal(null); list.reload(); }} />}
       {modal === 'labels' && <LabelsModal currency={cur} onClose={() => setModal(null)} onPrint={async (ids) => { await print(ids); setModal(null); }} />}
-    </div>
-  );
-}
-
-/** Pick items by scanning or searching. */
-function ItemPicker({ currency, onPick }) {
-  const [q, setQ] = useState('');
-  const found = useApi(() => (q.trim().length >= 2 ? api.get('/catalog/products', { query: { q: q.trim(), limit: 8 } }).then((r) => r.data.filter((p) => !p.attributes?.role)) : Promise.resolve([])), [q]);
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <ScanInput onFound={(hit) => { onPick(hit.product); return true; }} />
-      <div>
-        <Input label="Or search by name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
-        {(found.data || []).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{found.data.map((p) => <button key={p.id} type="button" className="rounded-lg border px-2 py-1 text-left text-sm hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => { onPick(p); setQ(''); }}>{p.name} <span className="text-slate-500 dark:text-slate-400">{money(p.priceCents, currency)}</span></button>)}</div>}
-      </div>
     </div>
   );
 }

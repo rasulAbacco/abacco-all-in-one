@@ -6,8 +6,9 @@ const TTL_MS = 48 * 3600 * 1000;
 const hashBody = (body) => createHash('sha256').update(JSON.stringify(body ?? {})).digest('hex');
 
 /**
- * Required on POSTs that create money or stock records. Replays the stored response for a repeated key;
- * the same key with a different body is a 409. In-flight duplicates are a 409 too.
+ * Required on POSTs that create money or stock records. Replays the stored response of a successful request for a
+ * repeated key; the same key with a different body is a 409. In-flight duplicates are a 409 too. Failed requests
+ * (4xx / 5xx) do not keep the key, so a corrected retry goes through.
  */
 export function idempotency({ required = true } = {}) {
   return async function idem(req, res, next) {
@@ -37,7 +38,9 @@ export function idempotency({ required = true } = {}) {
     const originalJson = res.json.bind(res);
     res.json = (payload) => {
       const status = res.statusCode;
-      const store = status < 500
+      // Only a success is kept for replay. A rejected request (4xx: wrong amount, needs a manager, validation…)
+      // created nothing, so its key is freed and the till can retry with corrected tenders under the same key.
+      const store = status < 400
         ? withTenant(ctx, (tx) => tx.idempotencyKey.update({ where: { businessId_key: { businessId: ctx.businessId, key } }, data: { status, response: payload } }))
         : withTenant(ctx, (tx) => tx.idempotencyKey.delete({ where: { businessId_key: { businessId: ctx.businessId, key } } }));
       store.catch(() => {}).finally(() => originalJson(payload));

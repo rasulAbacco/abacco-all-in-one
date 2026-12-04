@@ -9,9 +9,11 @@ export function registerProvisioningHook(engine, fn) {
   hooks.get(engine).push(fn);
 }
 
+// Plain "Tax" wording on every platform (no GST). The US rate starts at 0% until the owner enters their state rate
+// (Settings → Tax; the POS warns while it is 0%); rupee businesses start at 5%.
 const TAX_DEFAULTS = {
-  US: { group: 'Sales tax', rates: [{ code: 'STATE', name: 'State sales tax', rate: 0 }] },
-  IN: { group: 'GST 5%', rates: [{ code: 'CGST', name: 'CGST', rate: 2.5 }, { code: 'SGST', name: 'SGST', rate: 2.5 }] },
+  US: { group: 'Tax', rates: [{ code: 'TAX', name: 'Tax', rate: 0 }] },
+  IN: { group: 'Tax', rates: [{ code: 'TAX', name: 'Tax', rate: 5 }] },
 };
 const PAYMENT_DEFAULTS = {
   // UPI is an Indian payment system: not offered to US businesses.
@@ -41,14 +43,17 @@ export async function provisionBusiness(tx, { accountId, ownerUserId, type, name
   }
   await tx.userBusinessAccess.create({ data: { ...scoped, userId: ownerUserId, roleId: roles.OWNER.id } });
 
-  // Tax
-  const taxDef = TAX_DEFAULTS[country] || TAX_DEFAULTS.US;
+  // Tax: by country, but a rupee business always gets the rupee default (an account registered in the US can still
+  // add an Indian outlet). Tax is added on top of prices; owners can switch to tax-inclusive in POS settings.
+  const taxRegion = String(currency || '').toUpperCase() === 'INR' ? 'IN' : country;
+  const taxDef = TAX_DEFAULTS[taxRegion] || TAX_DEFAULTS.US;
+  const pricesIncludeTax = false;
   const group = await tx.taxGroup.create({ data: { ...scoped, name: taxDef.group, isDefault: true } });
   for (const r of taxDef.rates) {
     const rate = await tx.taxRate.create({ data: { ...scoped, code: r.code, name: r.name, rate: r.rate } });
     await tx.taxGroupRate.create({ data: { ...scoped, groupId: group.id, rateId: rate.id } });
   }
-  await tx.businessSetting.create({ data: { businessId: business.id, accountId, defaultTaxGroupId: group.id, pricesIncludeTax: country === 'IN', unitSystem: country === 'US' ? 'imperial' : 'metric', theme: def.theme } });
+  await tx.businessSetting.create({ data: { businessId: business.id, accountId, defaultTaxGroupId: group.id, pricesIncludeTax, unitSystem: country === 'US' ? 'imperial' : 'metric', theme: def.theme } });
 
   // Payment methods, register, expense categories
   let sort = 0;

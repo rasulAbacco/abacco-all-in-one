@@ -319,6 +319,7 @@ model FileObject {
   accountId   String    @map("account_id") @db.Uuid
   businessId  String    @map("business_id") @db.Uuid
   storageKey  String    @map("storage_key")
+  storageDriver String  @default("local") @map("storage_driver")
   fileName    String    @map("file_name")
   mimeType    String    @map("mime_type")
   sizeBytes   Int       @map("size_bytes")

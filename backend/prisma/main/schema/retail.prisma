@@ -100,3 +100,23 @@ model RetailProduceLog {
   @@map("retail_produce_logs")
   @@schema("retail")
 }
+
+/// Delivery marketplaces (Instacart, DoorDash, Uber Eats, own web shop) sending orders in by signed webhook.
+/// The shared secret is stored encrypted; orders arrive as ONLINE orders with a pick list.
+model RetailMarketplaceChannel {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  provider       String
+  name           String
+  secretEnc      String   @map("secret_enc")
+  commissionRate Decimal  @default(0) @map("commission_rate") @db.Decimal(7, 4)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdById    String   @map("created_by_id") @db.Uuid
+  lastOrderAt    DateTime? @map("last_order_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, name])
+  @@map("retail_marketplace_channels")
+  @@schema("retail")
+}

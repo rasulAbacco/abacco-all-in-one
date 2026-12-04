@@ -4,6 +4,8 @@ import { purchasingService as s } from './purchasing.service.js';
 export const purchasingController = {
   list: async (req, res) => res.json(await s.list(req.ctx, req.valid.query)),
   summary: async (req, res) => res.json(await s.summary(req.ctx)),
+  reorderSuggestions: async (req, res) => res.json(await s.reorderSuggestions(req.ctx, req.valid.query)),
+  createReorder: async (req, res) => res.status(201).json(await s.createReorder(req.ctx, req.valid.body)),
   get: async (req, res) => res.json(await s.get(req.ctx, req.params.id)),
   create: async (req, res) => res.status(201).json(await s.create(req.ctx, req.valid.body)),
   update: async (req, res) => res.json(await s.update(req.ctx, req.params.id, req.valid.body)),

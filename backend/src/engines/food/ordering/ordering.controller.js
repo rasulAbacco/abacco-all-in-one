@@ -1,6 +1,7 @@
 import { orderingService as s } from './ordering.service.js';
 
 export const orderingController = {
+  activeOrders: async (req, res) => res.json(await s.activeOrders(req.ctx)),
   courses: async (req, res) => res.json(await s.courses(req.ctx, req.params.orderId)),
   fireCourse: async (req, res) => res.json(await s.fireCourse(req.ctx, req.params.orderId, req.valid.body)),
   repeatRound: async (req, res) => res.json(await s.repeatRound(req.ctx, req.params.orderId, req.valid.body)),

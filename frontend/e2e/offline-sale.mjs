@@ -21,7 +21,7 @@ async function step(name, fn) {
 }
 const pill = () => page.evaluate(() => document.querySelector('[title="Connection and offline queue"]')?.innerText || '');
 const outbox = () => page.evaluate(() => new Promise((res) => {
-  const r = indexedDB.open('abacco');
+  const r = indexedDB.open('abacco-pos');
   r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('outbox')) return res([]); const q = db.transaction('outbox').objectStore('outbox').getAll(); q.onsuccess = () => res(q.result.map((m) => ({ clientId: m.clientId, status: m.status, error: m.error, result: m.result }))); };
   r.onerror = () => res([]);
 }));

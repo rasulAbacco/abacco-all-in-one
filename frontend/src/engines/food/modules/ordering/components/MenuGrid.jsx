@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../../../../../shared/utils/format.js';
 import { Icon } from '../../../../../shared/ui/icons.jsx';
+import { Thumb } from '../../../../../shared/components/ImageField.jsx';
 
 /** Diet colour bar on the item card: veg green, egg amber, non-veg red, unknown neutral. */
 export function dietTone(p) {
@@ -44,7 +45,7 @@ export function MenuGrid({ products, categories, availability, currency, onPick 
     <div className="flex min-h-0 min-w-0 flex-1">
       <nav aria-label="Menu categories" className="w-44 shrink-0 overflow-y-auto border-r border-slate-200 bg-white py-1 dark:border-white/10 dark:bg-[#131716]">
         <button type="button" aria-pressed={!catId} className={rail(!catId)} onClick={() => setCatId(null)}>All items</button>
-        {cats.map((c) => <button type="button" key={c.id} aria-pressed={catId === c.id} className={rail(catId === c.id)} onClick={() => setCatId(c.id)}>{c.name}</button>)}
+        {cats.map((c) => <button type="button" key={c.id} aria-pressed={catId === c.id} className={`${rail(catId === c.id)} ${c.imageUrl ? 'flex items-center gap-2' : ''}`} onClick={() => setCatId(c.id)}>{c.imageUrl && <Thumb url={c.imageUrl} name={c.name} size="h-6 w-6" className="rounded" />}<span className="truncate">{c.name}</span></button>)}
         {availability?.openMenus?.length > 0 && <p className="px-3 pt-3 text-[11px] text-slate-400">Menu: {availability.openMenus.join(', ')}</p>}
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
@@ -67,10 +68,15 @@ export function MenuGrid({ products, categories, availability, currency, onPick 
                 <button type="button" key={p.id} disabled={out} onClick={() => onPick(p)} title={[p.name, p.attributes?.calories && `${p.attributes.calories} kcal`, ...(p.attributes?.dietTags || [])].filter(Boolean).join(' · ')}
                   className={`group relative flex h-[66px] flex-col overflow-hidden rounded-md border border-slate-200 bg-white py-1.5 pl-3 pr-2 text-left shadow-[0_1px_0_rgba(15,23,42,0.04)] transition hover:border-[var(--brand)] hover:shadow active:scale-[0.98] dark:border-white/10 dark:bg-[#1a1f1d] dark:hover:border-[var(--brand)] ${out ? 'cursor-not-allowed opacity-45' : ''}`}>
                   <span className={`absolute inset-y-0 left-0 w-[3px] ${dietTone(p)}`} aria-hidden />
-                  <span className="line-clamp-2 text-[12.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">{p.name}</span>
-                  <span className="mt-auto flex items-end justify-between gap-1">
-                    <span className="text-[12px] font-bold tabular-nums text-[var(--brand)]">{money(p.priceCents, currency)}</span>
-                    <span className="truncate font-mono text-[9.5px] text-slate-400">{p.shortCode || ''}{p.modifierGroups?.length ? ' +' : ''}</span>
+                  <span className="flex min-h-0 flex-1 gap-2">
+                    {p.imageUrl && <Thumb url={p.imageUrl} name={p.name} size="h-[50px] w-[50px]" className="rounded" />}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="line-clamp-2 text-[12.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">{p.name}</span>
+                      <span className="mt-auto flex items-end justify-between gap-1">
+                        <span className="text-[12px] font-bold tabular-nums text-[var(--brand)]">{money(p.priceCents, currency)}</span>
+                        <span className="truncate font-mono text-[9.5px] text-slate-400">{p.shortCode || ''}{p.modifierGroups?.length ? ' +' : ''}</span>
+                      </span>
+                    </span>
                   </span>
                   {out && <span className="absolute right-1 top-1 rounded bg-red-600 px-1 text-[9px] font-bold uppercase text-white">86</span>}
                   {!out && left !== undefined && left <= 10 && <span className="absolute right-1 top-1 rounded bg-amber-500 px-1 text-[9px] font-bold text-white">{left} left</span>}

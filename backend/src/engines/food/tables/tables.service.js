@@ -80,7 +80,7 @@ export const tablesService = {
           const o = t.currentOrderId ? orders.get(t.currentOrderId) : null;
           return {
             ...t, seatedMinutes: minutesSince(t.occupiedAt), serverName: servers.get(t.serverId) || null, nextReservation: nextRes.get(t.id) || null,
-            order: o ? { id: o.id, number: o.number, status: o.status, totalCents: o.totalCents, paidCents: o.paidCents, guests: o.guests, items: o._count.lines, openedAt: o.createdAt, readyTickets: ready.get(o.id) || 0, unsentItems: unsent.get(o.id) || 0 } : null,
+            order: o ? { id: o.id, number: o.number, status: o.status, channel: o.channel, totalCents: o.totalCents, paidCents: o.paidCents, guests: o.guests, items: o._count.lines, openedAt: o.createdAt, readyTickets: ready.get(o.id) || 0, unsentItems: unsent.get(o.id) || 0 } : null,
           };
         }),
       })),

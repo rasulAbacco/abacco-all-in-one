@@ -8,5 +8,6 @@ export const paymentsController = {
   methods: async (req, res) => res.json(await s.methods(req.ctx)),
   updateMethod: async (req, res) => res.json(await s.updateMethod(req.ctx, req.params.method, req.valid.body)),
   giftCard: async (req, res) => res.json(await s.giftCard(req.ctx, req.params.code)),
+  giftCards: async (req, res) => res.json(await s.giftCards(req.ctx, req.valid.query)),
   issueGiftCard: async (req, res) => res.status(201).json(await s.issueGiftCard(req.ctx, req.valid.body)),
 };

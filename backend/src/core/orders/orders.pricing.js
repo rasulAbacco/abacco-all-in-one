@@ -1,4 +1,6 @@
 import { computeBill } from '../../shared/pricing/pricing.js';
+import { applyPromotions } from '../../shared/pricing/promotions.js';
+import { couponById, promotionsForPricing } from '../billing/promotions.service.js';
 import { BusinessRuleError, NotFoundError } from '../../shared/errors/index.js';
 import { resolveTaxRates } from '../tax/tax.service.js';
 import { requirePermissionOrOverride } from '../roles-permissions/overrides.service.js';
@@ -68,27 +70,70 @@ export function serviceChargeFor(ctx, orderType, explicitRate) {
   return ['DINE_IN', 'TAB'].includes(orderType) ? Number(ctx.settings?.serviceChargeRate || 0) : 0;
 }
 
-/** Recomputes all totals of an order from its active lines and persists them. */
+/**
+ * Coupon on the bill → bill discount. A coupon replaces any manual bill discount; it needs no discount permission
+ * (the manager set it up) but only counts while the bill meets its minimum spend.
+ */
+async function couponDiscount(tx, ctx, order, spendCents) {
+  if (!order.couponId) return null;
+  const c = await couponById(tx, ctx, order.couponId);
+  if (!c) return { note: 'Coupon removed', discount: null };
+  if (spendCents < Number(c.minSpendCents || 0)) return { coupon: c, discount: null, note: `Spend ${(Number(c.minSpendCents) / 100).toFixed(2)} to use ${c.code}` };
+  return { coupon: c, discount: { type: c.type === 'PERCENT' ? 'percent' : 'amount', value: Number(c.value) } };
+}
+
+const rateSig = (rates) => JSON.stringify((rates || []).map((r) => [r.code, Number(r.rate)]).sort());
+
+/**
+ * A bill that is still open and unpaid is taxed at today's rates: when the owner changes a rate or a group in
+ * Settings → Tax, open tables / takeaways / held sales pick it up the next time they are priced. Paid or part-paid
+ * bills keep the rates they were charged at. Open items (no product) keep theirs (tax-exempt stays exempt).
+ */
+async function refreshLineTaxes(tx, ctx, order, lines) {
+  if (!['OPEN', 'HELD'].includes(order.status) || Number(order.paidCents || 0) > 0) return;
+  const ids = [...new Set(lines.filter((l) => l.productId).map((l) => l.productId))];
+  if (!ids.length) return;
+  const products = await repo.productsForPricing(tx, ctx, ids);
+  const taxes = await resolveTaxRates(tx, ctx, products);
+  for (const l of lines) {
+    if (!l.productId || !taxes.has(l.productId)) continue;
+    const now = taxes.get(l.productId);
+    if (rateSig(now) === rateSig(l.taxRates)) continue;
+    await repo.updateLine(tx, ctx, l.id, { taxRates: now });
+    l.taxRates = now;
+  }
+}
+
+/** Recomputes all totals of an order from its active lines (promotions and coupon included) and persists them. */
 export async function repriceOrder(tx, ctx, orderId, { checkDiscount = false } = {}) {
   const order = await repo.getForUpdate(tx, ctx, orderId);
   const lines = order.lines.filter((l) => l.status === 'ACTIVE');
-  const bill = computeBill({
-    lines: lines.map((l) => ({ quantity: Number(l.quantity), unitPriceCents: l.unitPriceCents, modifiersCents: l.modifiersCents, discountPercent: Number(l.discountPercent), taxRates: l.taxRates })),
-    billDiscount: order.billDiscountType ? { type: order.billDiscountType, value: Number(order.billDiscountValue) } : null,
-    pricesIncludeTax: order.pricesIncludeTax, serviceChargeRate: Number(order.serviceChargeRate), extraChargesCents: order.extraChargesCents,
+  await refreshLineTaxes(tx, ctx, order, lines);
+  // Comped / manually marked-down lines keep their markdown; promotions are worked out on the catalogue price.
+  const promos = await promotionsForPricing(tx, ctx);
+  const promo = applyPromotions(lines.map((l) => ({ productId: l.productId, categoryId: l.categoryId, quantity: Number(l.quantity), unitPriceCents: Number(l.unitPriceCents) + Number(l.modifiersCents || 0), soldByWeight: l.soldByWeight })), promos, { member: !!order.customerId });
+  const priced = (billDiscount) => computeBill({
+    lines: lines.map((l, i) => ({ quantity: Number(l.quantity), unitPriceCents: l.unitPriceCents, modifiersCents: l.modifiersCents, discountPercent: Number(l.discountPercent), promoDiscountCents: Number(l.discountPercent) >= 100 ? 0 : promo.lineDiscountCents[i], taxRates: l.taxRates })),
+    billDiscount, pricesIncludeTax: order.pricesIncludeTax, serviceChargeRate: Number(order.serviceChargeRate), extraChargesCents: order.extraChargesCents,
     roundingIncrementCents: ctx.settings?.roundingIncrementCents ?? 1,
   });
-  if (checkDiscount && bill.billDiscountCents > 0) {
+  const manual = order.billDiscountType ? { type: order.billDiscountType, value: Number(order.billDiscountValue) } : null;
+  let bill = priced(order.couponId ? null : manual);
+  const coupon = await couponDiscount(tx, ctx, order, bill.subtotalCents - bill.lineDiscountCents);
+  if (coupon?.discount) bill = priced(coupon.discount);
+  if (checkDiscount && !order.couponId && bill.billDiscountCents > 0) {
     const base = bill.subtotalCents - bill.lineDiscountCents;
     enforceDiscountLimit(ctx, base > 0 ? (bill.billDiscountCents / base) * 100 : 100, { scope: 'bill' });
   }
   for (let i = 0; i < lines.length; i += 1) {
     const c = bill.lines[i];
-    await repo.updateLine(tx, ctx, lines[i].id, { lineSubtotalCents: c.lineSubtotalCents, lineDiscountCents: c.lineDiscountCents, billDiscountShareCents: c.billDiscountShareCents, taxCents: c.taxCents, netCents: c.netCents, totalCents: c.totalCents });
+    await repo.updateLine(tx, ctx, lines[i].id, { lineSubtotalCents: c.lineSubtotalCents, lineDiscountCents: c.lineDiscountCents, promoDiscountCents: c.promoDiscountCents, billDiscountShareCents: c.billDiscountShareCents, taxCents: c.taxCents, netCents: c.netCents, totalCents: c.totalCents });
   }
+  const applied = promo.applied.map((a) => ({ ...a, kind: 'promotion' }));
+  if (coupon?.coupon) applied.push({ kind: 'coupon', id: coupon.coupon.id, name: coupon.coupon.name, code: coupon.coupon.code, label: coupon.coupon.type === 'PERCENT' ? `${Number(coupon.coupon.value)}% off` : `${(Number(coupon.coupon.value) / 100).toFixed(2)} off`, savingsCents: coupon.discount ? bill.billDiscountCents : 0, note: coupon.note || null });
   const cost = lines.reduce((s, l) => s + Math.round(Number(l.quantity) * l.unitCostCents), 0);
   return repo.update(tx, ctx, orderId, {
     subtotalCents: bill.subtotalCents, lineDiscountCents: bill.lineDiscountCents, billDiscountCents: bill.billDiscountCents, serviceChargeCents: bill.serviceChargeCents,
-    taxCents: bill.taxCents, taxBreakdown: bill.taxBreakdown, roundingCents: bill.roundingCents, totalCents: bill.totalCents, costCents: cost, version: { increment: 1 },
+    taxCents: bill.taxCents, taxBreakdown: bill.taxBreakdown, roundingCents: bill.roundingCents, totalCents: bill.totalCents, costCents: cost, promotions: applied, version: { increment: 1 },
   });
 }

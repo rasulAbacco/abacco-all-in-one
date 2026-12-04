@@ -56,9 +56,15 @@ services:
       - { key: SMTP_HOST, sync: false }
       - { key: SMTP_USER, sync: false }
       - { key: SMTP_PASS, sync: false }
-      # Only the local storage driver is implemented today; keep uploads on a persistent disk.
+      # local (persistent disk) or r2 (Cloudflare R2); set the R2_* values in the dashboard, never in this file.
       - { key: STORAGE_DRIVER, value: local }
       - { key: STORAGE_LOCAL_DIR, value: /app/storage }
+      - { key: STORAGE_PREFIX, value: abacco }
+      - { key: R2_ACCOUNT_ID, sync: false }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: R2_PUBLIC_URL, sync: false }
 
   - type: worker
     name: abacco-worker
@@ -88,3 +94,4 @@ services:
     healthCheckPath: /
     envVars:
       - { key: API_UPSTREAM, sync: false }   # e.g. http://abacco-api:5001 (Render private network)
+      - { key: MEDIA_ORIGIN, sync: false }   # R2 public address for pictures, e.g. https://pub-….r2.dev (empty if local)

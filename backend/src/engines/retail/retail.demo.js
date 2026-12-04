@@ -34,7 +34,7 @@ export const RETAIL_DEMO = {
     ['Staples', 'Basmati Rice 10lb', 1599, 1100, { attrs: SNAP }], ['Staples', 'Pasta 1lb', 199, 90, { attrs: SNAP }], ['Staples', 'Olive Oil 1L', 999, 650, { attrs: SNAP }],
     ['Frozen', 'Frozen Pizza', 699, 420, { attrs: SNAP }], ['Household', 'Dish Soap', 349, 180], ['Household', 'Paper Towels 6pk', 899, 560], ['Personal care', 'Toothpaste', 299, 150, { low: 8 }],
     ['Beverages', 'Light Beer 6pk', 899, 560, { age: 21, deposit: 'DEP05', depositUnits: 6, attrs: { aisle: '7' } }],
-  ], { weightUnit: c.business?.currency === 'USD' ? 'lb' : 'kg' }),
+  ], { weightUnit: c.business?.currency === 'USD' ? 'lb' : 'kg' }).then(() => seedDeals(tx, c)),
   HARDWARE_STORE: (tx, c) => seedCatalog(tx, c, [
     ['Tools', 'Claw Hammer 16oz', 1899, 1100, { quick: true }], ['Tools', 'Cordless Drill 20V', 8999, 6000], ['Tools', 'Tape Measure 25ft', 1299, 700],
     ['Fasteners', 'Wood Screws #8 (100)', 699, 300, { quick: true }], ['Fasteners', 'Drywall Anchors (50)', 599, 250],
@@ -53,3 +53,18 @@ export const RETAIL_DEMO = {
     ['Leafy greens', 'Spinach bunch', 199, 90, { quick: true }], ['Herbs', 'Coriander bunch', 99, 40], ['Exotic', 'Avocado', 149, 80],
   ]),
 };
+
+/** Demo deals so the Promotions screen and the till show something on day one (one of each type, two coupons). */
+async function seedDeals(tx, c) {
+  const ids = Object.fromEntries((await tx.product.findMany({ where: { businessId: c.businessId }, select: { id: true, name: true } })).map((p) => [p.name, p.id]));
+  const base = { accountId: c.accountId, businessId: c.businessId };
+  const deals = [
+    { name: 'Orange juice sale', type: 'TPR', productIds: [ids['Orange Juice 52oz']], priceCents: 399 },
+    { name: 'Frozen pizza buy 1 get 1 free', type: 'BOGO', productIds: [ids['Frozen Pizza']], buyQty: 1, getQty: 1, percentOff: 100 },
+    { name: 'Yogurt & cheese any 2 for $8', type: 'MIX_MATCH', productIds: [ids['Greek Yogurt 32oz'], ids['Cheddar Cheese 8oz']], buyQty: 2, priceCents: 800 },
+    { name: 'Member croissants', type: 'MEMBER', productIds: [ids['Croissants (4)']], priceCents: 399 },
+  ];
+  for (const d of deals) if (d.productIds.every(Boolean)) await tx.promotion.create({ data: { ...base, ...d } });
+  await tx.promoCoupon.create({ data: { ...base, code: 'WELCOME5', name: '$5 off a $25 shop', type: 'FLAT', value: 500, minSpendCents: 2500 } });
+  await tx.promoCoupon.create({ data: { ...base, code: 'SAVE10', name: '10% off', type: 'PERCENT', value: 10, maxUses: 100 } });
+}

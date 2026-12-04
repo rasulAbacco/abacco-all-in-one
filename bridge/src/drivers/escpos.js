@@ -29,6 +29,8 @@ export function columns(left, right, width) {
   return `${l}${' '.repeat(Math.max(1, width - l.length - r.length))}${r}`;
 }
 
+const qty = (q) => String(Math.round(Number(q) * 1000) / 1000);
+
 export function money(cents, currency = 'USD') {
   const n = Number(cents || 0) / 100;
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n); } catch { return n.toFixed(2); }
@@ -42,18 +44,24 @@ export function receipt({ order, business = {} }, { width = 42 } = {}) {
   parts.push(line(`${order.number || 'OFFLINE'}  ${new Date(order.closedAt || order.createdAt || Date.now()).toLocaleString('en-US')}`), CMD.alignLeft, line('-'.repeat(width)));
   for (const l of order.lines || []) {
     if (l.status && l.status !== 'ACTIVE') continue;
-    parts.push(line(columns(`${Number(l.quantity)} x ${l.name}`, money(l.totalCents, cur), width)));
+    const amount = l.lineSubtotalCents ?? l.totalCents ?? Math.round(Number(l.unitPriceCents || 0) * Number(l.quantity));
+    parts.push(line(columns(`${qty(l.quantity)} x ${l.name}`, money(amount, cur), width)));
     for (const m of l.modifiers || []) parts.push(line(`   + ${m.name}`));
   }
   parts.push(line('-'.repeat(width)));
   parts.push(line(columns('Subtotal', money(order.subtotalCents, cur), width)));
-  const discount = Number(order.lineDiscountCents || 0) + Number(order.billDiscountCents || 0);
-  if (discount) parts.push(line(columns('Discount', `-${money(discount, cur)}`, width)));
+  const discount = order.discountTotalCents ?? (Number(order.lineDiscountCents || 0) + Number(order.billDiscountCents || 0));
+  // Each promotion or coupon on its own line (what the customer got and why); any other markdown prints as Discount.
+  const deals = (order.promotions || []).filter((d) => Number(d.savingsCents) > 0);
+  let dealCents = 0;
+  for (const d of deals) { dealCents += Number(d.savingsCents); parts.push(line(columns(String(d.kind === 'coupon' ? `Coupon ${d.code}` : (d.name || d.label || 'Promotion')).slice(0, width - 12), `-${money(d.savingsCents, cur)}`, width))); }
+  if (discount - dealCents > 0) parts.push(line(columns('Discount', `-${money(discount - dealCents, cur)}`, width)));
   if (Number(order.serviceChargeCents)) parts.push(line(columns('Service charge', money(order.serviceChargeCents, cur), width)));
   parts.push(line(columns('Tax', money(order.taxCents, cur), width)));
   parts.push(CMD.boldOn, line(columns('TOTAL', money(order.totalCents, cur), width)), CMD.boldOff);
   for (const p of order.payments || []) if (!['voided', 'refunded'].includes(String(p.status || '').toLowerCase())) parts.push(line(columns(String(p.method).toLowerCase(), money(p.amountCents, cur), width)));
   if (Number(order.changeCents)) parts.push(line(columns('Change', money(order.changeCents, cur), width)));
+  if (discount > 0) parts.push(CMD.alignCenter, line(`You saved ${money(discount, cur)}`), CMD.alignLeft);
   if (business.settings?.receiptFooter) parts.push(CMD.alignCenter, line(business.settings.receiptFooter));
   parts.push(CMD.cut);
   return Buffer.concat(parts);

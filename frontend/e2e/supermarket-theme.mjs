@@ -9,7 +9,7 @@ import { BASE, clickText, launch, login, sleep } from './_lib.mjs';
 
 const SHOTS = process.argv[2] || 'e2e-theme-shots';
 fs.mkdirSync(SHOTS, { recursive: true });
-const ROUTES = ['/dashboard', '/pos', '/orders', '/cash', '/products', '/categories', '/inventory', '/suppliers', '/purchasing', '/customers', '/retail/price-changes', '/expenses', '/staff', '/reports', '/users', '/settings', '/subscription'];
+const ROUTES = ['/staff/shifts', '/loyalty', '/house-accounts', '/analytics', '/integrations', '/branches', '/promotions', '/retail/picking', '/retail/lanes', '/dashboard', '/pos', '/orders', '/cash', '/products', '/categories', '/inventory', '/suppliers', '/purchasing', '/customers', '/retail/price-changes', '/expenses', '/staff', '/reports', '/users', '/settings', '/subscription'];
 
 /** Runs in the page: returns problems found in the visible document. */
 function scan(dark) {
@@ -124,6 +124,47 @@ for (const theme of ['dark', 'light']) {
   await page.goto(`${BASE}/inventory`, { waitUntil: 'networkidle0' });
   await clickText(page, 'button', 'Expiring', { exact: true }); await sleep(500); await check('/inventory expiring', theme);
   await clickText(page, 'button', 'Add stock'); await check('/inventory add stock (scan)', theme); await page.keyboard.press('Escape');
+  await clickText(page, 'button', 'Shelf-gap audit'); await page.type('[role=dialog] input[aria-label="Scan the shelf label of each gap"]', '2000000000138'); await page.keyboard.press('Enter'); await sleep(500);
+  await check('/inventory shelf-gap audit', theme);
+  await clickText(page, '[role=dialog] button', 'Reorder 1 item'); await page.waitForSelector('table[aria-label="Reorder suggestions"]'); await check('/inventory reorder shelf gaps', theme); await page.keyboard.press('Escape');
+  await page.goto(`${BASE}/purchasing`, { waitUntil: 'networkidle0' });
+  await clickText(page, 'button', 'Receive delivery (no PO)'); await page.type('[role=dialog] input[aria-label="Scan items off the delivery cart"]', '2000000000206'); await page.keyboard.press('Enter'); await sleep(500);
+  await check('/purchasing receive delivery', theme); await page.keyboard.press('Escape');
+  await clickText(page, 'button', 'Reorder low stock'); await sleep(800); await check('/purchasing reorder low stock', theme); await page.keyboard.press('Escape');
+  await page.goto(`${BASE}/promotions`, { waitUntil: 'networkidle0' });
+  await clickText(page, 'button', 'New promotion'); await check('/promotions new promotion', theme); await page.keyboard.press('Escape');
+  await clickText(page, '[role=tab]', 'Coupons', { exact: true }); await sleep(500); await check('/promotions coupons', theme);
+  await clickText(page, 'button', 'New coupon'); await check('/promotions new coupon', theme); await page.keyboard.press('Escape');
+  await page.goto(`${BASE}/retail/picking`, { waitUntil: 'networkidle0' });
+  if (await page.$('button[aria-label^="Open pick list"]')) { await page.click('button[aria-label^="Open pick list"]'); await sleep(400); await check('/retail/picking pick list', theme); await page.keyboard.press('Escape'); }
+  await clickText(page, '[role=tab]', 'Channels', { exact: true }); await sleep(500); await check('/retail/picking channels', theme);
+  await clickText(page, 'button', 'Connect a channel'); await check('/retail/picking connect channel', theme); await page.keyboard.press('Escape');
+  // Round 4 screens: shifts, time off, customer profile + ledger, loyalty, branches, picture upload
+  await page.goto(`${BASE}/staff/shifts`, { waitUntil: 'networkidle0' });
+  await clickText(page, 'button', 'New shift'); await check('/staff/shifts new shift', theme); await page.keyboard.press('Escape');
+  await clickText(page, '[role=tab]', 'Time off'); await sleep(400); await check('/staff/shifts time off', theme);
+  await clickText(page, 'button', 'Request time off'); await check('/staff/shifts request time off', theme); await page.keyboard.press('Escape');
+  await page.goto(`${BASE}/house-accounts`, { waitUntil: 'networkidle0' });
+  if (await page.$('tr a[href^="/customers/"]')) {
+    await page.click('tr a[href^="/customers/"]'); await page.waitForFunction(() => /Notes & reminders/.test(document.body.innerText)); await check('/customers/:id profile', theme);
+    await clickText(page, 'button', 'House account', { exact: true }); await check('/customers/:id house account', theme); await page.keyboard.press('Escape');
+  }
+  await page.goto(`${BASE}/loyalty`, { waitUntil: 'networkidle0' });
+  await clickText(page, 'button', 'Sell a gift card'); await check('/loyalty sell gift card', theme); await page.keyboard.press('Escape');
+  await clickText(page, '[role=tab]', 'Points rules', { exact: true }); await sleep(400); await check('/loyalty points rules', theme);
+  await page.goto(`${BASE}/branches`, { waitUntil: 'networkidle0' });
+  await clickText(page, 'button', 'Copy items to a store'); await check('/branches copy items', theme); await page.keyboard.press('Escape');
+  await clickText(page, 'button', 'Send stock', { exact: true }); await check('/branches send stock', theme); await page.keyboard.press('Escape');
+  await page.goto(`${BASE}/inventory`, { waitUntil: 'networkidle0' });
+  if (await page.$('button[aria-label^="Picture "]')) { await page.click('button[aria-label^="Picture "]'); await sleep(400); await check('/inventory picture', theme); await page.keyboard.press('Escape'); }
+  await page.goto(`${BASE}/categories`, { waitUntil: 'networkidle0' });
+  if (await page.$('[aria-label^="Edit "]')) { await page.click('[aria-label^="Edit "]'); await sleep(400); await check('/categories edit with picture', theme); await page.keyboard.press('Escape'); }
+  await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle0' }); await page.waitForSelector('main button.rounded-2xl');
+  for (const c of ['2000000000190', '2000000000190']) { await page.evaluate(() => document.activeElement?.blur()); for (const ch of c) await page.keyboard.press(ch); await page.keyboard.press('Enter'); await sleep(350); }
+  await check('/pos bill with a promotion', theme);
+  await clickText(page, 'aside button', '+ Coupon'); await page.type('[role=dialog] input[aria-label="Coupon code"]', 'WELCOME5'); await page.keyboard.press('Enter'); await sleep(600);
+  await check('/pos coupon (minimum spend not met)', theme); await page.keyboard.press('Escape');
+  await clickText(page, 'aside button', 'Clear'); await sleep(300);
 }
 await browser.close();
 fs.writeFileSync(`${SHOTS}/problems.json`, JSON.stringify(problems, null, 1));

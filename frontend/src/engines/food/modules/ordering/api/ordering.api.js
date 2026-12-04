@@ -2,8 +2,10 @@ import { api } from '../../../../../shared/api/client.js';
 
 /** Core order endpoints used by the restaurant POS, plus the food-engine ordering extras. */
 export const orderingApi = {
-  /** Open bills (all order types); the POS table view shows the takeaway / delivery / tab ones. */
-  openOrders: async () => (await api.get('/orders', { query: { status: 'OPEN,HELD,PARTIALLY_PAID', limit: 100 } })).data,
+  /** Running bills without a table (takeaway, delivery, tabs) with their kitchen stage, for the Table View. */
+  openOrders: async () => (await api.get('/food/orders/active')).data,
+  /** Mark every ready ticket of an order served / delivered (same as the KDS "Served" button). */
+  serveOrder: async (id) => (await api.post(`/food/kitchen/orders/${id}/served`, {})).data,
   /** Bill-number search (also matches customer name, phone and tab label). */
   findBills: async (q) => (await api.get('/orders', { query: { q, limit: 10 } })).data,
   /** KOT lookup: by number (top-bar search) or every KOT of one bill (move dialog). */

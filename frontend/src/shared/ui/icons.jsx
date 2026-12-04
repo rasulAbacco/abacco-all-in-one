@@ -5,7 +5,7 @@ import {
   LuFlame, LuFolderTree, LuHash, LuKeyRound, LuLayoutDashboard, LuLogOut, LuMapPin, LuMenu, LuMoon, LuNotebookPen,
   LuPackage, LuPanelLeftClose, LuPanelLeftOpen, LuPlus, LuPrinter, LuReceipt, LuRefreshCw, LuRepeat, LuScrollText, LuSearch,
   LuSettings, LuShieldCheck, LuShoppingBag, LuSparkles, LuStethoscope, LuStore, LuSun, LuTag, LuThermometer, LuTimer,
-  LuTrash2, LuTrendingUp, LuTruck, LuUser, LuUsers, LuUtensils, LuUtensilsCrossed, LuWallet, LuWrench, LuX,
+  LuTrash2, LuPercent, LuGift, LuPlug, LuChartPie, LuNetwork, LuShoppingBasket, LuScanLine, LuGauge, LuPackageOpen, LuTrendingUp, LuTruck, LuUser, LuUsers, LuUtensils, LuUtensilsCrossed, LuWallet, LuWrench, LuX,
 } from 'react-icons/lu';
 
 /**
@@ -28,6 +28,7 @@ export const ICONS = {
   scroll: LuScrollText, calculator: LuCalculator, produce: LuCarrot, tag: LuTag, book: LuBookOpen, thermometer: LuThermometer,
   coins: LuCoins, notebook: LuNotebookPen, timer: LuTimer, trending: LuTrendingUp, shield: LuShieldCheck, key: LuKeyRound,
   settings: LuSettings, utensils: LuUtensils, flame: LuFlame, wallet: LuWallet,
+  percent: LuPercent, gift: LuGift, plug: LuPlug, chartPie: LuChartPie, network: LuNetwork, basket: LuShoppingBasket, scan: LuScanLine, gauge: LuGauge, packageOpen: LuPackageOpen,
 };
 
 export function Icon({ name, className = 'h-4 w-4', title }) {

@@ -31,6 +31,9 @@ model Order {
   billDiscountCents BigInt      @default(0) @map("bill_discount_cents")
   billDiscountType String?      @map("bill_discount_type")
   billDiscountValue Decimal?    @map("bill_discount_value") @db.Decimal(12, 4)
+  promotions      Json          @default("[]")
+  couponId        String?       @map("coupon_id") @db.Uuid
+  couponCode      String?       @map("coupon_code")
   discountReason  String?       @map("discount_reason")
   serviceChargeCents BigInt     @default(0) @map("service_charge_cents")
   serviceChargeRate Decimal     @default(0) @map("service_charge_rate") @db.Decimal(7, 4)
@@ -91,6 +94,7 @@ model OrderLine {
   discountPercent Decimal   @default(0) @map("discount_percent") @db.Decimal(7, 4)
   lineSubtotalCents BigInt  @map("line_subtotal_cents")
   lineDiscountCents BigInt  @default(0) @map("line_discount_cents")
+  promoDiscountCents BigInt @default(0) @map("promo_discount_cents")
   billDiscountShareCents BigInt @default(0) @map("bill_discount_share_cents")
   taxCents        BigInt    @default(0) @map("tax_cents")
   taxRates        Json      @default("[]") @map("tax_rates")

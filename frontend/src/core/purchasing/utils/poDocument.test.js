@@ -9,12 +9,13 @@ const po = {
 };
 
 describe('purchase order print and export', () => {
-  it('prints supplier, lines, GST per rate and escapes text', () => {
+  it('prints supplier, lines, tax per rate and escapes text', () => {
     const html = poToHtml(po, { businessName: 'Demo Restaurant', currency: 'INR' });
     expect(html).toContain('PO-000007');
     expect(html).toContain('Metro, Wholesale');
-    expect(html).toContain('GST 5%');
-    expect(html).toContain('GST 18%');
+    expect(html).toContain('Tax 5%');
+    expect(html).toContain('Tax 18%');
+    expect(html).not.toContain('GST');
     expect(html).toContain('Deliver &lt;before&gt; 10am');
     expect(html).not.toContain('<before>');
   });
@@ -25,8 +26,8 @@ describe('purchase order print and export', () => {
     expect(csv.at(-1)).toBe(',,,,,Total,43.30');
     expect(csv).toContain('Item,Unit,Quantity,Received,Unit cost,Tax %,Amount,Tax,Line total');
   });
-  it('says GST for rupee businesses and Tax for dollar businesses', () => {
-    expect(poToCsv(po, { currency: 'INR' }).split('\r\n')).toContain('Item,Unit,Quantity,Received,Unit cost,GST %,Amount,GST,Line total');
+  it('says Tax for rupee and dollar businesses alike (no GST wording)', () => {
+    expect(poToCsv(po, { currency: 'INR' }).split('\r\n')).toContain('Item,Unit,Quantity,Received,Unit cost,Tax %,Amount,Tax,Line total');
     const usd = poToHtml(po, { businessName: 'Demo Supermarket', currency: 'USD' });
     expect(usd).toContain('Tax 5%');
     expect(usd).not.toContain('GST');

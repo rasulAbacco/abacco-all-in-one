@@ -5,6 +5,7 @@ import { withSystem } from '../shared/db/transaction.js';
 import { logger } from '../shared/logger/index.js';
 import { billingService } from '../platform/billing/billing.service.js';
 import { activateFromCheckoutSession } from '../core/subscriptions/checkout.service.js';
+import { marketplaceService } from '../engines/retail/marketplace/marketplace.service.js';
 
 const TOLERANCE_SECONDS = 300;
 
@@ -63,6 +64,18 @@ export function buildWebhooks() {
     } catch (err) {
       logger.error({ err: err.message, eventId: event.id }, 'stripe webhook failed');
       return res.status(500).json({ error: { code: 'WEBHOOK_FAILED', message: 'Will be retried.' } });
+    }
+  });
+  // Delivery marketplaces / own web shop → ONLINE order + pick list (signed per channel; idempotent on the order id).
+  r.post('/marketplace/:channelId', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.channelId)) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown channel.' } });
+    try {
+      const out = await marketplaceService.intake(req.params.channelId, req.body?.toString('utf8') || '', req.get('x-abacco-signature'));
+      return res.status(out.data.duplicate ? 200 : 201).json(out);
+    } catch (err) {
+      const status = err.status || 500;
+      if (status >= 500) logger.error({ err: err.message, channelId: req.params.channelId }, 'marketplace webhook failed');
+      return res.status(status).json({ error: { code: err.code || 'WEBHOOK_FAILED', message: status >= 500 ? 'Will be retried.' : err.message, details: err.details } });
     }
   });
   return r;

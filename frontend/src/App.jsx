@@ -18,12 +18,19 @@ import { catalogRoutes } from './core/catalog/index.js';
 import { inventoryRoutes } from './core/inventory/index.js';
 import { vendorsRoutes } from './core/vendors/index.js';
 import { purchasingRoutes } from './core/purchasing/index.js';
+import { billingRoutes } from './core/billing/index.js';
+import { shiftsRoutes } from './core/shifts/index.js';
+import { crmRoutes } from './core/crm/index.js';
+import { reportsRoutes } from './core/reports/index.js';
+import { integrationsRoutes } from './core/integrations/index.js';
 import { usersRoutes } from './core/users/index.js';
 
 // Engine screens are split into their own chunks: a supermarket till never downloads the clinic code.
 const named = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
 const RetailPos = named(() => import('./engines/retail/RetailPos.jsx'), 'RetailPos');
 const PriceChanges = named(() => import('./engines/retail/PriceChanges.jsx'), 'PriceChanges');
+const Picking = named(() => import('./engines/retail/Picking.jsx'), 'Picking');
+const Lanes = named(() => import('./engines/retail/Lanes.jsx'), 'Lanes');
 const FrontDesk = named(() => import('./engines/special/FrontDesk.jsx'), 'FrontDesk');
 const Patients = named(() => import('./engines/health/Patients.jsx'), 'Patients');
 const PatientChart = named(() => import('./engines/health/PatientChart.jsx'), 'PatientChart');
@@ -37,6 +44,9 @@ const Staff = named(() => import('./pages/back-office/Staff.jsx'), 'Staff');
 const Reports = named(() => import('./pages/back-office/Reports.jsx'), 'Reports');
 const Settings = named(() => import('./pages/back-office/Settings.jsx'), 'Settings');
 const PlatformApp = named(() => import('./platform/PlatformApp.jsx'), 'PlatformApp');
+// Guest self-order screens (kiosk, table QR): own chunk, no staff auth provider.
+const SelfOrderApp = named(() => import('./engines/food/modules/kiosk/SelfOrderApp.jsx'), 'SelfOrderApp');
+const isSelfOrderPath = (p) => p === '/kiosk' || p.startsWith('/order/');
 
 export const PLATFORM_PATH = (import.meta.env.VITE_PLATFORM_PATH || '/abacco-hq').replace(/\/$/, '');
 
@@ -55,7 +65,7 @@ const FOOD_SHELL = restaurantRoutes.filter((r) => r.layout === 'shell');
 /** Core screens a food business sees as an engine screen instead (Products → menu cards grouped by category). */
 const FOOD_REPLACES = Object.fromEntries(FOOD_SHELL.filter((r) => r.replaces).map((r) => [r.replaces, r.element]));
 /** Core screens inside the shell: add business (owner), plan & billing, Stripe return page, categories, inventory, suppliers, purchase orders. */
-const CORE_SHELL = [...businessesRoutes, ...subscriptionsRoutes, ...catalogRoutes, ...inventoryRoutes, ...vendorsRoutes, ...purchasingRoutes, ...usersRoutes];
+const CORE_SHELL = [...businessesRoutes, ...subscriptionsRoutes, ...catalogRoutes, ...inventoryRoutes, ...vendorsRoutes, ...purchasingRoutes, ...billingRoutes, ...shiftsRoutes, ...crmRoutes, ...reportsRoutes, ...integrationsRoutes, ...usersRoutes];
 
 const Loading = () => <div className="grid h-screen place-items-center"><Spinner /></div>;
 
@@ -116,6 +126,8 @@ export function TenantRoutes() {
         {g('/health/billing', <HealthBilling />)}
         {g('/health/compliance', <Compliance />)}
         {g('/retail/price-changes', <PriceChanges />)}
+        {g('/retail/picking', <Picking />)}
+        {g('/retail/lanes', <Lanes />)}
         {g('/orders', <Orders />)}
         {g('/cash', <Cash />)}
         {g('/staff', <Staff />)}
@@ -134,7 +146,8 @@ export function App() {
     <BrowserRouter>
       <Suspense fallback={<Loading />}>
         {/* Platform Admin is a separate app with its own login and token; tenant auth is never loaded there. */}
-        {isPlatform ? <PlatformApp basePath={PLATFORM_PATH} /> : <QueryProvider><AuthProvider><TenantCacheGuard><TenantRoutes /></TenantCacheGuard></AuthProvider></QueryProvider>}
+        {/* Self-order (kiosk / table QR) runs without the staff session: guests never touch staff auth. */}
+        {isPlatform ? <PlatformApp basePath={PLATFORM_PATH} /> : isSelfOrderPath(window.location.pathname) ? <SelfOrderApp /> : <QueryProvider><AuthProvider><TenantCacheGuard><TenantRoutes /></TenantCacheGuard></AuthProvider></QueryProvider>}
       </Suspense>
     </BrowserRouter>
   );

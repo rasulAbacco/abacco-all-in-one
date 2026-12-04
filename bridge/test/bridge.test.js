@@ -37,8 +37,21 @@ test('kitchen ticket has table, items, modifiers and notes but no prices', () =>
   assert.doesNotMatch(text, /\$/);
 });
 
+test('ESC/POS receipt: line amounts before deals, one line per promotion and coupon, you saved', () => {
+  const o = { subtotalCents: 2429, discountTotalCents: 1199, taxCents: 0, totalCents: 1230, promotions: [{ name: 'Frozen pizza buy 1 get 1 free', savingsCents: 699 }, { kind: 'coupon', code: 'WELCOME5', savingsCents: 500 }],
+    lines: [{ name: 'Bananas', quantity: 1.5000000001, lineSubtotalCents: 104, totalCents: 104 }, { name: 'Frozen Pizza', quantity: 2, lineSubtotalCents: 1398, totalCents: 699 }] };
+  const t = receipt({ order: o, business: { name: 'Demo Supermarket' } }).toString('latin1');
+  assert.match(t, /1\.5 x Bananas/);
+  assert.match(t, /2 x Frozen Pizza\s+\$13\.98/);
+  assert.match(t, /Frozen pizza buy 1 get 1 free\s+-\$6\.99/);
+  assert.match(t, /Coupon WELCOME5\s+-\$5\.00/);
+  assert.doesNotMatch(t, /\nDiscount/);
+  assert.match(t, /You saved \$11\.99/);
+});
+
 test('scale lines from common protocols', () => {
-  assert.deepEqual(parseScaleLine('ST,GS,+  1.234kg'), { weightKg: 1.234, stable: true, negative: false });
+  assert.deepEqual(parseScaleLine('ST,GS,+  1.234kg'), { weightKg: 1.234, stable: true, negative: false, weight: 1.234, unit: 'kg' });
+  assert.deepEqual(parseScaleLine('ST,GS,+  1.500lb'), { weightKg: 0.68, stable: true, negative: false, weight: 1.5, unit: 'lb' });
   assert.equal(parseScaleLine('US,GS,+  0.998kg').stable, false);
   assert.equal(parseScaleLine('0.552LB').weightKg, 0.25);
   assert.equal(parseScaleLine('  250 g').weightKg, 0.25);
@@ -49,6 +62,16 @@ test('scale lines from common protocols', () => {
 test('simulated scale and printer spec parsing', async () => {
   const s = await createScale('simulated:0.75');
   assert.equal((await s.read()).weightKg, 0.75);
+  const { writeFile, mkdtemp } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const f = join(await mkdtemp(join(tmpdir(), 'scale-')), 'scale.txt');
+  const r = await createScale(`replay:${f}`);
+  await assert.rejects(r.read(), /did not answer/);
+  await writeFile(f, 'US,GS,+  1.480lb\r\nST,GS,+  1.500lb\r\n');
+  assert.deepEqual(await r.read(), { weightKg: 0.68, stable: true, negative: false, weight: 1.5, unit: 'lb' });
+  await writeFile(f, 'US,GS,+  0.410kg\r\n');
+  assert.equal((await r.read()).stable, false);
   assert.deepEqual(parsePrinterSpec('network:192.168.1.50:9100'), { kind: 'network', host: '192.168.1.50', port: 9100 });
   assert.deepEqual(parsePrinterSpec('file:/dev/usb/lp0'), { kind: 'file', path: '/dev/usb/lp0' });
   assert.equal(parsePrinterSpec('none'), null);

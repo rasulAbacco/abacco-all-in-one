@@ -107,14 +107,24 @@ export const businessesService = {
     return { data };
   },
 
+  /**
+   * Modules for Settings: the business type's own modules first, then the engine's extra modules (made for other
+   * store types). Each says whether this plan includes it and, if not, which plans do — gating stays in config.
+   */
   async modules(ctx) {
     const type = BUSINESS_TYPES[ctx.businessType];
-    const sub = await repo.subscription(mainDb, ctx.businessId);
+    const [sub, plans] = await Promise.all([repo.subscription(mainDb, ctx.businessId), mainDb.plan.findMany({ where: { isArchived: false, isTrial: false, visibility: 'public' }, orderBy: { sortOrder: 'asc' } })]);
     const planModules = sub?.plan?.modules || [];
+    const fitting = plans.filter((p) => planFitsBusiness(p, { engine: type.engine, type: type.key }));
     const list = Object.entries(MODULES)
       .filter(([, m]) => !m.engine || m.engine === type.engine)
-      .map(([key, m]) => ({ key, name: m.name, engine: m.engine, always: !!m.always, requires: m.requires || [], default: type.modules.includes(key), enabled: ctx.modules.includes(key), inPlan: planModules.includes('*') || planModules.includes(key) || !!m.always }));
-    return { data: list };
+      .map(([key, m]) => {
+        const inPlan = planModules.includes('*') || planModules.includes(key) || !!m.always;
+        return { key, name: m.name, engine: m.engine, always: !!m.always, requires: m.requires || [], default: type.modules.includes(key), forType: !m.engine || type.modules.includes(key), enabled: ctx.modules.includes(key), inPlan,
+          availableIn: inPlan ? [] : fitting.filter((p) => p.modules.includes('*') || p.modules.includes(key)).map((p) => p.name) };
+      })
+      .sort((a, b) => Number(b.forType) - Number(a.forType));
+    return { data: list, plan: sub?.plan ? { key: sub.plan.key, name: sub.plan.name, isTrial: sub.plan.isTrial, status: sub.status } : null };
   },
 
   async toggleModule(ctx, moduleKey, enabled) {

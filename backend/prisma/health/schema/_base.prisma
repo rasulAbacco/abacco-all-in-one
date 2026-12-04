@@ -1,0 +1,12 @@
+// Abacco Health DB — PHI only. Separate database, client and migrations.
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../../../generated/health"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("HEALTH_DATABASE_URL")
+  directUrl = env("MIGRATION_HEALTH_URL")
+  schemas   = ["health"]
+}

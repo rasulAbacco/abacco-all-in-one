@@ -1,0 +1,390 @@
+// ───────────────────────────── platform schema ─────────────────────────────
+// Abacco company side: platform admins, customer accounts, plans, subscriptions.
+
+enum PlatformRoleKey {
+  SUPER_ADMIN
+  ADMIN
+  SUPPORT
+  FINANCE
+  VIEWER
+
+  @@schema("platform")
+}
+
+model PlatformUser {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  email         String            @unique
+  name          String
+  passwordHash  String            @map("password_hash")
+  role          PlatformRoleKey   @default(VIEWER)
+  permissions   String[]          @default([])
+  mfaSecretEnc  String?           @map("mfa_secret_enc")
+  mfaEnabled    Boolean           @default(false) @map("mfa_enabled")
+  isActive      Boolean           @default(true) @map("is_active")
+  failedLogins  Int               @default(0) @map("failed_logins")
+  lockedUntil   DateTime?         @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt   DateTime?         @map("last_login_at") @db.Timestamptz(6)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions      PlatformSession[]
+
+  @@map("platform_users")
+  @@schema("platform")
+}
+
+model PlatformSession {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  platformUserId String       @map("platform_user_id") @db.Uuid
+  platformUser   PlatformUser @relation(fields: [platformUserId], references: [id])
+  tokenHash      String       @unique @map("token_hash")
+  familyId       String       @map("family_id") @db.Uuid
+  ip             String?
+  userAgent      String?      @map("user_agent")
+  expiresAt      DateTime     @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([platformUserId])
+  @@map("platform_sessions")
+  @@schema("platform")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+
+  @@schema("platform")
+}
+
+/// Customer company. Owns businesses, users and subscriptions.
+model Account {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  name         String
+  email        String
+  phone        String?
+  country      String        @default("US") @db.Char(2)
+  currency     String        @default("USD") @db.Char(3)
+  status       AccountStatus @default(ACTIVE)
+  suspendedAt  DateTime?     @map("suspended_at") @db.Timestamptz(6)
+  suspendReason String?      @map("suspend_reason")
+  notes        String?
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("accounts")
+  @@schema("platform")
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+
+  @@schema("platform")
+}
+
+model Plan {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  key              String          @unique
+  name             String
+  description      String?
+  engines          String[]        @default([])
+  businessTypes    String[]        @default([]) @map("business_types")
+  monthlyPriceCents BigInt         @default(0) @map("monthly_price_cents")
+  yearlyPriceCents BigInt          @default(0) @map("yearly_price_cents")
+  currency         String          @default("USD") @db.Char(3)
+  trialDays        Int             @default(14) @map("trial_days")
+  isTrial          Boolean         @default(false) @map("is_trial")
+  modules          String[]        @default([])
+  maxUsers         Int             @default(5) @map("max_users")
+  maxBranches      Int             @default(1) @map("max_branches")
+  maxDevices       Int             @default(2) @map("max_devices")
+  maxStorageMb     Int             @default(1024) @map("max_storage_mb")
+  visibility       String          @default("public")
+  isArchived       Boolean         @default(false) @map("is_archived")
+  version          Int             @default(1)
+  sortOrder        Int             @default(0) @map("sort_order")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  subscriptions    Subscription[]
+
+  @@map("plans")
+  @@schema("platform")
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  GRACE
+  LIMITED
+  SUSPENDED
+  CANCELLED
+
+  @@schema("platform")
+}
+
+/// Billing is per business: one subscription per business.
+model Subscription {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  accountId        String              @map("account_id") @db.Uuid
+  businessId       String              @unique @map("business_id") @db.Uuid
+  planId           String              @map("plan_id") @db.Uuid
+  plan             Plan                @relation(fields: [planId], references: [id])
+  status           SubscriptionStatus  @default(TRIAL)
+  interval         BillingInterval     @default(MONTHLY)
+  priceCents       BigInt              @default(0) @map("price_cents")
+  currency         String              @default("USD") @db.Char(3)
+  startedAt        DateTime            @default(now()) @map("started_at") @db.Timestamptz(6)
+  currentPeriodEnd DateTime            @map("current_period_end") @db.Timestamptz(6)
+  trialEndsAt      DateTime?           @map("trial_ends_at") @db.Timestamptz(6)
+  graceDays        Int                 @default(7) @map("grace_days")
+  limitedDays      Int                 @default(15) @map("limited_days")
+  limitedMode      String              @default("sell_only") @map("limited_mode")
+  addons           String[]            @default([])
+  moduleOverrides  Json                @default("{}") @map("module_overrides")
+  limitOverrides   Json                @default("{}") @map("limit_overrides")
+  cancelledAt      DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  externalRef      String?             @map("external_ref")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  events           SubscriptionEvent[]
+
+  @@index([accountId])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+  @@schema("platform")
+}
+
+model SubscriptionEvent {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  subscriptionId String       @map("subscription_id") @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  type           String
+  fromStatus     String?      @map("from_status")
+  toStatus       String?      @map("to_status")
+  details        Json         @default("{}")
+  actorType      String       @default("system") @map("actor_type")
+  actorId        String?      @map("actor_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subscriptionId, createdAt])
+  @@map("subscription_events")
+  @@schema("platform")
+}
+
+/// Payments received by Abacco for subscriptions (manual or Stripe).
+model PlatformInvoice {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  number         String    @unique
+  accountId      String    @map("account_id") @db.Uuid
+  subscriptionId String?   @map("subscription_id") @db.Uuid
+  amountCents    BigInt    @map("amount_cents")
+  taxCents       BigInt    @default(0) @map("tax_cents")
+  currency       String    @default("USD") @db.Char(3)
+  status         String    @default("paid")
+  method         String    @default("manual")
+  periodStart    DateTime? @map("period_start") @db.Timestamptz(6)
+  periodEnd      DateTime? @map("period_end") @db.Timestamptz(6)
+  paidAt         DateTime? @map("paid_at") @db.Timestamptz(6)
+  externalRef    String?   @map("external_ref")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([accountId, createdAt])
+  @@map("platform_invoices")
+  @@schema("platform")
+}
+
+model Coupon {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  code        String    @unique
+  percentOff  Int?      @map("percent_off")
+  amountOffCents BigInt? @map("amount_off_cents")
+  validUntil  DateTime? @map("valid_until") @db.Timestamptz(6)
+  maxRedemptions Int?   @map("max_redemptions")
+  redeemed    Int       @default(0)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("coupons")
+  @@schema("platform")
+}
+
+/// The 14 business platforms as configurable rows (enable/disable, settings).
+model PlatformDefinition {
+  key         String   @id
+  engine      String
+  name        String
+  isEnabled   Boolean  @default(true) @map("is_enabled")
+  isAvailable Boolean  @default(true) @map("is_available")
+  settings    Json     @default("{}")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_definitions")
+  @@schema("platform")
+}
+
+model EngineConfig {
+  key       String   @id
+  name      String
+  isEnabled Boolean  @default(true) @map("is_enabled")
+  settings  Json     @default("{}")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("engine_configs")
+  @@schema("platform")
+}
+
+model Announcement {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  title      String
+  body       String
+  level      String    @default("info")
+  audience   Json      @default("{}")
+  startsAt   DateTime  @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt     DateTime? @map("ends_at") @db.Timestamptz(6)
+  isActive   Boolean   @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("announcements")
+  @@schema("platform")
+}
+
+model SupportTicket {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  number      String           @unique
+  accountId   String           @map("account_id") @db.Uuid
+  businessId  String?          @map("business_id") @db.Uuid
+  subject     String
+  status      String           @default("open")
+  priority    String           @default("normal")
+  openedById  String?          @map("opened_by_id") @db.Uuid
+  assignedToId String?         @map("assigned_to_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  messages    SupportMessage[]
+
+  @@index([accountId])
+  @@index([status])
+  @@map("support_tickets")
+  @@schema("platform")
+}
+
+model SupportMessage {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  ticketId   String        @map("ticket_id") @db.Uuid
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id])
+  authorType String        @map("author_type")
+  authorId   String?       @map("author_id") @db.Uuid
+  body       String
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+  @@schema("platform")
+}
+
+model FeatureFlag {
+  key        String   @id
+  description String?
+  isEnabled  Boolean  @default(false) @map("is_enabled")
+  rules      Json     @default("{}")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("feature_flags")
+  @@schema("platform")
+}
+
+model IntegrationProvider {
+  key          String   @id
+  category     String
+  name         String
+  status       String   @default("manual")
+  capabilities String[] @default([])
+  config       Json     @default("{}")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("integration_providers")
+  @@schema("platform")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
+  @@schema("platform")
+}
+
+/// Append-only. Platform/support actions incl. impersonation; invisible to customers.
+model InternalAuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  platformUserId String?  @map("platform_user_id") @db.Uuid
+  action         String
+  targetType     String?  @map("target_type")
+  targetId       String?  @map("target_id")
+  accountId      String?  @map("account_id") @db.Uuid
+  details        Json     @default("{}")
+  ip             String?
+  requestId      String?  @map("request_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([accountId, createdAt])
+  @@map("internal_audit_logs")
+  @@schema("platform")
+}
+
+model StripeEvent {
+  id          String   @id
+  type        String
+  payload     Json
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("stripe_events")
+  @@schema("platform")
+}
+
+model JobRun {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  queue      String
+  name       String
+  status     String
+  attempts   Int       @default(0)
+  error      String?
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  @@index([queue, startedAt])
+  @@map("jobs_log")
+  @@schema("platform")
+}
+
+model ErrorEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  requestId String?  @map("request_id")
+  code      String
+  message   String
+  path      String?
+  status    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("error_events")
+  @@schema("platform")
+}
+
+model ApiUsageDaily {
+  day       DateTime @db.Date
+  route     String
+  count     Int      @default(0)
+  errors    Int      @default(0)
+  totalMs   BigInt   @default(0) @map("total_ms")
+
+  @@id([day, route])
+  @@map("api_usage_daily")
+  @@schema("platform")
+}

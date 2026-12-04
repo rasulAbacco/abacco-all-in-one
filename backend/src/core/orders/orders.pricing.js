@@ -1,0 +1,94 @@
+import { computeBill } from '../../shared/pricing/pricing.js';
+import { BusinessRuleError, NotFoundError } from '../../shared/errors/index.js';
+import { resolveTaxRates } from '../tax/tax.service.js';
+import { requirePermissionOrOverride } from '../roles-permissions/overrides.service.js';
+import { ordersRepository as repo } from './orders.repository.js';
+
+/**
+ * Turns POS line input into priced, snapshotted order lines (server is authoritative: prices, modifiers and
+ * taxes come from the catalog, never from the client).
+ */
+export async function buildLines(tx, ctx, inputLines) {
+  const ids = [...new Set(inputLines.filter((l) => l.productId).map((l) => l.productId))];
+  const products = await repo.productsForPricing(tx, ctx, ids);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const taxes = await resolveTaxRates(tx, ctx, products);
+  const defaultTaxes = (await resolveTaxRates(tx, ctx, [{ id: '__open__' }])).get('__open__');
+  return inputLines.map((l) => {
+    const manual = l.discountPercent !== undefined && l.discountPercent !== null && l.discountPercent !== Number(byId.get(l.productId)?.discountPercent ?? 0);
+    if (manual) enforceDiscountLimit(ctx, l.discountPercent, { scope: 'line', productId: l.productId });
+    if (!l.productId) {
+      // Open item (custom price) — needs price override permission.
+      requirePermissionOrOverride(ctx, 'orders.price.override', { item: l.name });
+      return { productId: null, variantId: null, categoryId: null, name: l.name || 'Open item', sku: null, unit: 'each', soldByWeight: false, quantity: l.quantity, unitPriceCents: l.priceOverrideCents ?? 0, modifiersCents: 0, modifiers: [], discountPercent: l.discountPercent ?? 0, taxRates: l.taxExempt ? [] : defaultTaxes, unitCostCents: 0, notes: l.notes, seat: l.seat, course: l.course, stationId: l.stationId ?? null };
+    }
+    const p = byId.get(l.productId);
+    if (!p) throw new NotFoundError('Product');
+    if (!p.isAvailable) throw new BusinessRuleError(`${p.name} is not available right now.`, 'ITEM_UNAVAILABLE', { productId: p.id });
+    if (!p.soldByWeight && Math.abs(l.quantity - Math.round(l.quantity)) > 1e-9 && p.unit === 'each') throw new BusinessRuleError(`${p.name} is sold in whole units.`, 'QTY_NOT_WHOLE');
+    const variant = l.variantId ? p.variants.find((v) => v.id === l.variantId && v.isActive) : null;
+    if (l.variantId && !variant) throw new NotFoundError('Variant');
+    // Modifiers must belong to the product's groups and respect min/max per group.
+    const groups = p.modifierGroups.map((pg) => pg.group);
+    const chosen = [];
+    for (const g of groups) {
+      const picked = g.modifiers.filter((m) => (l.modifierIds || []).includes(m.id) && m.isActive);
+      if (picked.length < g.minSelect) throw new BusinessRuleError(`Choose at least ${g.minSelect} for ${g.name}.`, 'MODIFIER_REQUIRED', { groupId: g.id });
+      if (picked.length > g.maxSelect) throw new BusinessRuleError(`Choose at most ${g.maxSelect} for ${g.name}.`, 'MODIFIER_TOO_MANY', { groupId: g.id });
+      chosen.push(...picked.map((m) => ({ id: m.id, groupId: g.id, group: g.name, name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty })));
+    }
+    if ((l.modifierIds || []).length !== chosen.length) throw new BusinessRuleError('A selected option does not belong to this item.', 'MODIFIER_INVALID');
+    let unitPriceCents = variant ? variant.priceCents : p.priceCents;
+    if (l.priceOverrideCents !== undefined && l.priceOverrideCents !== null && l.priceOverrideCents !== unitPriceCents) {
+      requirePermissionOrOverride(ctx, 'orders.price.override', { productId: p.id });
+      unitPriceCents = l.priceOverrideCents;
+    }
+    return {
+      productId: p.id, variantId: variant?.id ?? null, categoryId: p.categoryId, name: variant ? `${p.name} (${variant.name})` : p.name, sku: variant?.sku ?? p.sku,
+      unit: p.unit, soldByWeight: p.soldByWeight, quantity: l.quantity, unitPriceCents, modifiersCents: chosen.reduce((s, m) => s + m.priceCents, 0), modifiers: chosen,
+      discountPercent: l.discountPercent ?? p.discountPercent ?? 0, taxRates: taxes.get(p.id) || [], unitCostCents: variant?.costCents || p.costCents || 0,
+      notes: l.notes, seat: l.seat, course: l.course, stationId: l.stationId ?? p.stationId, ageRestricted: p.ageRestricted, kitchenName: p.kitchenName,
+    };
+  });
+}
+
+/**
+ * Manual discount limit by role (Blueprint 4.10). Catalog promotions are not manual discounts.
+ * Above the role's maxDiscountPercent a manager override (orders.discount.override) is required.
+ */
+export function enforceDiscountLimit(ctx, percent, details = {}) {
+  if (!percent) return;
+  requirePermissionOrOverride(ctx, 'orders.discount.apply', details);
+  const limit = Number(ctx.limits?.maxDiscountPercent ?? ctx.settings?.maxDiscountPercent ?? 0);
+  if (percent > limit + 1e-9) requirePermissionOrOverride(ctx, 'orders.discount.override', { ...details, discountPercent: Math.round(percent * 100) / 100, limitPercent: limit });
+}
+
+export function serviceChargeFor(ctx, orderType, explicitRate) {
+  if (explicitRate !== undefined && explicitRate !== null) return explicitRate;
+  return ['DINE_IN', 'TAB'].includes(orderType) ? Number(ctx.settings?.serviceChargeRate || 0) : 0;
+}
+
+/** Recomputes all totals of an order from its active lines and persists them. */
+export async function repriceOrder(tx, ctx, orderId, { checkDiscount = false } = {}) {
+  const order = await repo.getForUpdate(tx, ctx, orderId);
+  const lines = order.lines.filter((l) => l.status === 'ACTIVE');
+  const bill = computeBill({
+    lines: lines.map((l) => ({ quantity: Number(l.quantity), unitPriceCents: l.unitPriceCents, modifiersCents: l.modifiersCents, discountPercent: Number(l.discountPercent), taxRates: l.taxRates })),
+    billDiscount: order.billDiscountType ? { type: order.billDiscountType, value: Number(order.billDiscountValue) } : null,
+    pricesIncludeTax: order.pricesIncludeTax, serviceChargeRate: Number(order.serviceChargeRate), extraChargesCents: order.extraChargesCents,
+    roundingIncrementCents: ctx.settings?.roundingIncrementCents ?? 1,
+  });
+  if (checkDiscount && bill.billDiscountCents > 0) {
+    const base = bill.subtotalCents - bill.lineDiscountCents;
+    enforceDiscountLimit(ctx, base > 0 ? (bill.billDiscountCents / base) * 100 : 100, { scope: 'bill' });
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    const c = bill.lines[i];
+    await repo.updateLine(tx, ctx, lines[i].id, { lineSubtotalCents: c.lineSubtotalCents, lineDiscountCents: c.lineDiscountCents, billDiscountShareCents: c.billDiscountShareCents, taxCents: c.taxCents, netCents: c.netCents, totalCents: c.totalCents });
+  }
+  const cost = lines.reduce((s, l) => s + Math.round(Number(l.quantity) * l.unitCostCents), 0);
+  return repo.update(tx, ctx, orderId, {
+    subtotalCents: bill.subtotalCents, lineDiscountCents: bill.lineDiscountCents, billDiscountCents: bill.billDiscountCents, serviceChargeCents: bill.serviceChargeCents,
+    taxCents: bill.taxCents, taxBreakdown: bill.taxBreakdown, roundingCents: bill.roundingCents, totalCents: bill.totalCents, costCents: cost, version: { increment: 1 },
+  });
+}

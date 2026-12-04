@@ -1,0 +1,102 @@
+// ───────────────────────────── retail engine (retail_ tables) ─────────────────────────────
+// Supermarket, Hardware store, Sports store, Fruits & veggies.
+
+/// Price-change batches and shelf/scale label jobs (price-labels module).
+model RetailPriceChangeBatch {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  number      String
+  status      String   @default("draft")
+  effectiveAt DateTime? @map("effective_at") @db.Timestamptz(6)
+  lines       Json     @default("[]")
+  appliedAt   DateTime? @map("applied_at") @db.Timestamptz(6)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@map("retail_price_change_batches")
+  @@schema("retail")
+}
+
+/// Hardware store: repairs, key cutting, cutting services. Sports store: stringing, fittings.
+model RetailServiceJob {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  number      String
+  customerId  String?   @map("customer_id") @db.Uuid
+  customerName String?  @map("customer_name")
+  title       String
+  description String?
+  status      String    @default("received")
+  quoteCents  BigInt    @default(0) @map("quote_cents")
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  orderId     String?   @map("order_id") @db.Uuid
+  assignedToId String?  @map("assigned_to_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@index([businessId, status])
+  @@map("retail_service_jobs")
+  @@schema("retail")
+}
+
+/// Sports store trade-ins (credited to store credit or the current sale).
+model RetailTradeIn {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  number      String
+  customerId  String?  @map("customer_id") @db.Uuid
+  itemDescription String @map("item_description")
+  condition   String
+  creditCents BigInt   @map("credit_cents")
+  status      String   @default("accepted")
+  productId   String?  @map("product_id") @db.Uuid
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@map("retail_trade_ins")
+  @@schema("retail")
+}
+
+/// Supermarket online orders picking (picking module).
+model RetailPickingOrder {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  status      String    @default("pending")
+  pickerId    String?   @map("picker_id") @db.Uuid
+  lines       Json      @default("[]")
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, status])
+  @@map("retail_picking_orders")
+  @@schema("retail")
+}
+
+/// Fruits & veggies: daily produce receiving with grade/quality and spoilage tracking.
+model RetailProduceLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  kind        String
+  quantity    Decimal  @db.Decimal(12, 3)
+  grade       String?
+  origin      String?
+  costCents   BigInt   @default(0) @map("cost_cents")
+  reason      String?
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, kind, createdAt])
+  @@map("retail_produce_logs")
+  @@schema("retail")
+}

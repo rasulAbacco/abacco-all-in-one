@@ -1,0 +1,18 @@
+export const tablesRepository = {
+  floor: (tx, ctx) => tx.foodFloorArea.findMany({ where: { businessId: ctx.businessId, isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { tables: { where: { isActive: true }, orderBy: { name: 'asc' } } } }),
+  area: (tx, ctx, id) => tx.foodFloorArea.findFirst({ where: { id, businessId: ctx.businessId } }),
+  createArea: (tx, ctx, data) => tx.foodFloorArea.create({ data: { ...data, accountId: ctx.accountId, businessId: ctx.businessId } }),
+  updateArea: (tx, ctx, id, data) => tx.foodFloorArea.update({ where: { id, businessId: ctx.businessId }, data }),
+  activeTablesInArea: (tx, ctx, areaId) => tx.foodTable.count({ where: { businessId: ctx.businessId, areaId, isActive: true } }),
+  table: (tx, ctx, id) => tx.foodTable.findFirst({ where: { id, businessId: ctx.businessId, isActive: true } }),
+  tables: (tx, ctx, ids) => tx.foodTable.findMany({ where: { id: { in: ids }, businessId: ctx.businessId, isActive: true } }),
+  lockTable: (tx, ctx, id) => tx.$queryRaw`SELECT id FROM food.food_tables WHERE id = ${id}::uuid AND business_id = ${ctx.businessId}::uuid FOR UPDATE`,
+  createTable: (tx, ctx, data) => tx.foodTable.create({ data: { ...data, accountId: ctx.accountId, businessId: ctx.businessId } }),
+  updateTable: (tx, ctx, id, data) => tx.foodTable.update({ where: { id, businessId: ctx.businessId }, data: { ...data, version: { increment: 1 } } }),
+  openOrders: (tx, ctx, ids) => tx.order.findMany({ where: { businessId: ctx.businessId, id: { in: ids } }, select: { id: true, number: true, status: true, totalCents: true, paidCents: true, guests: true, createdAt: true, serverId: true, _count: { select: { lines: { where: { status: 'ACTIVE' } } } } } }),
+  unsentLines: (tx, ctx, ids) => tx.orderLine.groupBy({ by: ['orderId'], where: { businessId: ctx.businessId, orderId: { in: ids }, status: 'ACTIVE', sentAt: null }, _count: true }),
+  readyTickets: (tx, ctx, orderIds) => tx.foodKdsTicket.groupBy({ by: ['orderId'], where: { businessId: ctx.businessId, orderId: { in: orderIds }, status: 'READY' }, _count: true }),
+  upcomingReservations: (tx, ctx, from, to) => tx.foodReservation.findMany({ where: { businessId: ctx.businessId, tableId: { not: null }, status: { in: ['BOOKED', 'CONFIRMED'] }, reservedFor: { gte: from, lt: to } }, orderBy: { reservedFor: 'asc' }, select: { id: true, tableId: true, guestName: true, partySize: true, reservedFor: true } }),
+  servers: (tx, ctx, ids) => tx.user.findMany({ where: { id: { in: ids }, accountId: ctx.accountId }, select: { id: true, name: true } }),
+  serverHasAccess: (tx, ctx, userId) => tx.userBusinessAccess.findFirst({ where: { userId, businessId: ctx.businessId, isActive: true }, select: { userId: true } }),
+};

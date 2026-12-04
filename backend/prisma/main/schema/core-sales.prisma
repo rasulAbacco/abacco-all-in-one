@@ -1,0 +1,489 @@
+// ───────────────────────────── core: sales, payments, cash, customers, staff, finance ─────────────────────────────
+
+/// A sale / bill / tab / ticket. Lines snapshot name, price, tax and discount.
+model Order {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  accountId       String        @map("account_id") @db.Uuid
+  businessId      String        @map("business_id") @db.Uuid
+  number          String
+  clientId        String?       @map("client_id")
+  deviceId        String?       @map("device_id")
+  orderType       String        @default("COUNTER") @map("order_type")
+  status          String        @default("OPEN")
+  channel         String        @default("pos")
+  tableId         String?       @map("table_id") @db.Uuid
+  guests          Int?
+  registerId      String?       @map("register_id") @db.Uuid
+  cashSessionId   String?       @map("cash_session_id") @db.Uuid
+  customerId      String?       @map("customer_id") @db.Uuid
+  customerName    String?       @map("customer_name")
+  customerPhone   String?       @map("customer_phone")
+  serverId        String?       @map("server_id") @db.Uuid
+  createdById     String?       @map("created_by_id") @db.Uuid
+  deliveryChannelId String?     @map("delivery_channel_id") @db.Uuid
+  externalRef     String?       @map("external_ref")
+  holdLabel       String?       @map("hold_label")
+  notes           String?
+  currency        String        @default("USD") @db.Char(3)
+  pricesIncludeTax Boolean      @default(false) @map("prices_include_tax")
+  subtotalCents   BigInt        @default(0) @map("subtotal_cents")
+  lineDiscountCents BigInt      @default(0) @map("line_discount_cents")
+  billDiscountCents BigInt      @default(0) @map("bill_discount_cents")
+  billDiscountType String?      @map("bill_discount_type")
+  billDiscountValue Decimal?    @map("bill_discount_value") @db.Decimal(12, 4)
+  discountReason  String?       @map("discount_reason")
+  serviceChargeCents BigInt     @default(0) @map("service_charge_cents")
+  serviceChargeRate Decimal     @default(0) @map("service_charge_rate") @db.Decimal(7, 4)
+  extraChargesCents BigInt      @default(0) @map("extra_charges_cents")
+  taxCents        BigInt        @default(0) @map("tax_cents")
+  taxBreakdown    Json          @default("[]") @map("tax_breakdown")
+  roundingCents   BigInt        @default(0) @map("rounding_cents")
+  totalCents      BigInt        @default(0) @map("total_cents")
+  paidCents       BigInt        @default(0) @map("paid_cents")
+  refundedCents   BigInt        @default(0) @map("refunded_cents")
+  tipCents        BigInt        @default(0) @map("tip_cents")
+  changeCents     BigInt        @default(0) @map("change_cents")
+  costCents       BigInt        @default(0) @map("cost_cents")
+  wasOffline      Boolean       @default(false) @map("was_offline")
+  soldAt          DateTime?     @map("sold_at") @db.Timestamptz(6)
+  closedAt        DateTime?     @map("closed_at") @db.Timestamptz(6)
+  voidedAt        DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidedById      String?       @map("voided_by_id") @db.Uuid
+  voidReason      String?       @map("void_reason")
+  mergedIntoId    String?       @map("merged_into_id") @db.Uuid
+  parentOrderId   String?       @map("parent_order_id") @db.Uuid
+  meta            Json          @default("{}")
+  version         Int           @default(1)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lines           OrderLine[]
+  payments        Payment[]
+  refunds         Refund[]
+  invoice         Invoice?
+
+  @@unique([businessId, number])
+  @@unique([businessId, clientId])
+  @@index([businessId, status])
+  @@index([businessId, createdAt])
+  @@index([businessId, tableId])
+  @@index([businessId, customerId])
+  @@map("orders")
+  @@schema("core")
+}
+
+model OrderLine {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  accountId       String    @map("account_id") @db.Uuid
+  businessId      String    @map("business_id") @db.Uuid
+  orderId         String    @map("order_id") @db.Uuid
+  order           Order     @relation(fields: [orderId], references: [id])
+  productId       String?   @map("product_id") @db.Uuid
+  variantId       String?   @map("variant_id") @db.Uuid
+  categoryId      String?   @map("category_id") @db.Uuid
+  name            String
+  sku             String?
+  unit            String    @default("each")
+  soldByWeight    Boolean   @default(false) @map("sold_by_weight")
+  quantity        Decimal   @db.Decimal(12, 3)
+  unitPriceCents  BigInt    @map("unit_price_cents")
+  modifiersCents  BigInt    @default(0) @map("modifiers_cents")
+  modifiers       Json      @default("[]")
+  discountPercent Decimal   @default(0) @map("discount_percent") @db.Decimal(7, 4)
+  lineSubtotalCents BigInt  @map("line_subtotal_cents")
+  lineDiscountCents BigInt  @default(0) @map("line_discount_cents")
+  billDiscountShareCents BigInt @default(0) @map("bill_discount_share_cents")
+  taxCents        BigInt    @default(0) @map("tax_cents")
+  taxRates        Json      @default("[]") @map("tax_rates")
+  netCents        BigInt    @map("net_cents")
+  totalCents      BigInt    @map("total_cents")
+  unitCostCents   BigInt    @default(0) @map("unit_cost_cents")
+  refundedQty     Decimal   @default(0) @map("refunded_qty") @db.Decimal(12, 3)
+  notes           String?
+  seat            Int?
+  course          Int?
+  stationId       String?   @map("station_id") @db.Uuid
+  kitchenStatus   String?   @map("kitchen_status")
+  sentAt          DateTime? @map("sent_at") @db.Timestamptz(6)
+  status          String    @default("ACTIVE")
+  voidReason      String?   @map("void_reason")
+  voidedById      String?   @map("voided_by_id") @db.Uuid
+  compReason      String?   @map("comp_reason")
+  compedById      String?   @map("comped_by_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@index([businessId, productId])
+  @@map("order_lines")
+  @@schema("core")
+}
+
+model Payment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  orderId      String    @map("order_id") @db.Uuid
+  order        Order     @relation(fields: [orderId], references: [id])
+  method       String
+  provider     String    @default("manual")
+  amountCents  BigInt    @map("amount_cents")
+  tenderedCents BigInt?  @map("tendered_cents")
+  changeCents  BigInt    @default(0) @map("change_cents")
+  tipCents     BigInt    @default(0) @map("tip_cents")
+  status       String    @default("captured")
+  reference    String?
+  cardLast4    String?   @map("card_last4")
+  idempotencyKey String? @map("idempotency_key")
+  cashSessionId String?  @map("cash_session_id") @db.Uuid
+  splitLabel   String?   @map("split_label")
+  receivedById String?   @map("received_by_id") @db.Uuid
+  tipAdjustedAt DateTime? @map("tip_adjusted_at") @db.Timestamptz(6)
+  tipAdjustedById String? @map("tip_adjusted_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  voidedAt     DateTime? @map("voided_at") @db.Timestamptz(6)
+
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, createdAt])
+  @@index([orderId])
+  @@map("payments")
+  @@schema("core")
+}
+
+model Refund {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  accountId   String       @map("account_id") @db.Uuid
+  businessId  String       @map("business_id") @db.Uuid
+  number      String
+  orderId     String       @map("order_id") @db.Uuid
+  order       Order        @relation(fields: [orderId], references: [id])
+  kind        String       @default("refund")
+  method      String
+  amountCents BigInt       @map("amount_cents")
+  taxCents    BigInt       @default(0) @map("tax_cents")
+  reason      String
+  restock     Boolean      @default(true)
+  exchangeOrderId String?  @map("exchange_order_id") @db.Uuid
+  cashSessionId String?    @map("cash_session_id") @db.Uuid
+  createdById String?      @map("created_by_id") @db.Uuid
+  approvedById String?     @map("approved_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines       RefundLine[]
+
+  @@unique([businessId, number])
+  @@index([orderId])
+  @@map("refunds")
+  @@schema("core")
+}
+
+model RefundLine {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  refundId    String   @map("refund_id") @db.Uuid
+  refund      Refund   @relation(fields: [refundId], references: [id])
+  orderLineId String   @map("order_line_id") @db.Uuid
+  productId   String?  @map("product_id") @db.Uuid
+  quantity    Decimal  @db.Decimal(12, 3)
+  amountCents BigInt   @map("amount_cents")
+  taxCents    BigInt   @default(0) @map("tax_cents")
+
+  @@index([refundId])
+  @@map("refund_lines")
+  @@schema("core")
+}
+
+/// Immutable once issued.
+model Invoice {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  number     String
+  orderId    String   @unique @map("order_id") @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id])
+  totalCents BigInt   @map("total_cents")
+  taxCents   BigInt   @map("tax_cents")
+  snapshot   Json
+  issuedAt   DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+  sentTo     String?  @map("sent_to")
+
+  @@unique([businessId, number])
+  @@index([businessId, issuedAt])
+  @@map("invoices")
+  @@schema("core")
+}
+
+model GiftCard {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  code        String
+  balanceCents BigInt  @default(0) @map("balance_cents")
+  customerId  String?  @map("customer_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("gift_cards")
+  @@schema("core")
+}
+
+/// Customer ledgers: house account (dues / credit sales), loyalty points, gift-card and store-credit movements.
+model CustomerLedger {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  customerId  String?  @map("customer_id") @db.Uuid
+  giftCardId  String?  @map("gift_card_id") @db.Uuid
+  ledger      String
+  type        String
+  amount      BigInt
+  balanceAfter BigInt  @map("balance_after")
+  refType     String?  @map("ref_type")
+  refId       String?  @map("ref_id")
+  note        String?
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, customerId, ledger, createdAt])
+  @@map("customer_ledger")
+  @@schema("core")
+}
+
+// ── cash ──
+model Register {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  accountId  String        @map("account_id") @db.Uuid
+  businessId String        @map("business_id") @db.Uuid
+  name       String
+  code       String?
+  deviceId   String?       @map("device_id") @db.Uuid
+  isActive   Boolean       @default(true) @map("is_active")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  sessions   CashSession[]
+
+  @@map("registers")
+  @@schema("core")
+}
+
+model CashSession {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  accountId      String         @map("account_id") @db.Uuid
+  businessId     String         @map("business_id") @db.Uuid
+  registerId     String         @map("register_id") @db.Uuid
+  register       Register       @relation(fields: [registerId], references: [id])
+  number         String
+  status         String         @default("open")
+  openedById     String         @map("opened_by_id") @db.Uuid
+  closedById     String?        @map("closed_by_id") @db.Uuid
+  openingFloatCents BigInt      @map("opening_float_cents")
+  expectedCashCents BigInt      @default(0) @map("expected_cash_cents")
+  countedCashCents BigInt?      @map("counted_cash_cents")
+  overShortCents BigInt?        @map("over_short_cents")
+  totals         Json           @default("{}")
+  denominations  Json?
+  note           String?
+  openedAt       DateTime       @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt       DateTime?      @map("closed_at") @db.Timestamptz(6)
+  movements      CashMovement[]
+
+  @@unique([businessId, number])
+  @@index([businessId, registerId, status])
+  @@map("cash_sessions")
+  @@schema("core")
+}
+
+model CashMovement {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  accountId   String      @map("account_id") @db.Uuid
+  businessId  String      @map("business_id") @db.Uuid
+  sessionId   String      @map("session_id") @db.Uuid
+  session     CashSession @relation(fields: [sessionId], references: [id])
+  type        String
+  amountCents BigInt      @map("amount_cents")
+  reason      String?
+  refType     String?     @map("ref_type")
+  refId       String?     @map("ref_id")
+  userId      String?     @map("user_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([sessionId])
+  @@map("cash_movements")
+  @@schema("core")
+}
+
+// ── customers & CRM ──
+model Customer {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  code        String?
+  name        String
+  phone       String?
+  email       String?
+  company     String?
+  taxId       String?   @map("tax_id")
+  address     Json      @default("{}")
+  birthday    DateTime? @db.Date
+  tags        String[]  @default([])
+  allergies   String[]  @default([])
+  creditLimitCents BigInt @default(0) @map("credit_limit_cents")
+  priceTier   String?   @map("price_tier")
+  marketingConsent Boolean @default(false) @map("marketing_consent")
+  smsConsent  Boolean   @default(false) @map("sms_consent")
+  loyaltyPoints BigInt  @default(0) @map("loyalty_points")
+  houseBalanceCents BigInt @default(0) @map("house_balance_cents")
+  totalSpentCents BigInt @default(0) @map("total_spent_cents")
+  visits      Int       @default(0)
+  lastVisitAt DateTime? @map("last_visit_at") @db.Timestamptz(6)
+  attributes  Json      @default("{}")
+  status      String    @default("active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  notes       CustomerNote[]
+
+  @@index([businessId, phone])
+  @@index([businessId, name])
+  @@map("customers")
+  @@schema("core")
+}
+
+model CustomerNote {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  customer    Customer @relation(fields: [customerId], references: [id])
+  kind        String   @default("note")
+  body        String
+  status      String?
+  rating      Int?
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([customerId, createdAt])
+  @@map("customer_notes")
+  @@schema("core")
+}
+
+// ── staff ──
+model StaffProfile {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  userId       String?   @map("user_id") @db.Uuid
+  employeeCode String?   @map("employee_code")
+  name         String
+  phone        String?
+  email        String?
+  position     String?
+  hourlyRateCents BigInt @default(0) @map("hourly_rate_cents")
+  hiredAt      DateTime? @map("hired_at") @db.Date
+  status       String    @default("active")
+  certifications Json    @default("[]")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, userId])
+  @@map("staff_profiles")
+  @@schema("core")
+}
+
+model TimeEntry {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  staffId     String    @map("staff_id") @db.Uuid
+  clockInAt   DateTime  @map("clock_in_at") @db.Timestamptz(6)
+  clockOutAt  DateTime? @map("clock_out_at") @db.Timestamptz(6)
+  breakMinutes Int      @default(0) @map("break_minutes")
+  breakStartedAt DateTime? @map("break_started_at") @db.Timestamptz(6)
+  tipsDeclaredCents BigInt @default(0) @map("tips_declared_cents")
+  note        String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, staffId, clockInAt])
+  @@map("time_entries")
+  @@schema("core")
+}
+
+model Shift {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  staffId    String   @map("staff_id") @db.Uuid
+  startsAt   DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt     DateTime @map("ends_at") @db.Timestamptz(6)
+  role       String?
+  note       String?
+  status     String   @default("scheduled")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, startsAt])
+  @@map("shifts")
+  @@schema("core")
+}
+
+model LeaveRequest {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  staffId     String    @map("staff_id") @db.Uuid
+  type        String
+  startsOn    DateTime  @map("starts_on") @db.Date
+  endsOn      DateTime  @map("ends_on") @db.Date
+  reason      String?
+  status      String    @default("pending")
+  decidedById String?   @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, status])
+  @@map("leave_requests")
+  @@schema("core")
+}
+
+// ── finance ──
+model ExpenseCategory {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  businessId String    @map("business_id") @db.Uuid
+  name       String
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expenses   Expense[]
+
+  @@unique([businessId, name])
+  @@map("expense_categories")
+  @@schema("core")
+}
+
+model Expense {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  accountId    String          @map("account_id") @db.Uuid
+  businessId   String          @map("business_id") @db.Uuid
+  number       String
+  categoryId   String          @map("category_id") @db.Uuid
+  category     ExpenseCategory @relation(fields: [categoryId], references: [id])
+  supplierId   String?         @map("supplier_id") @db.Uuid
+  description  String
+  amountCents  BigInt          @map("amount_cents")
+  taxCents     BigInt          @default(0) @map("tax_cents")
+  method       String          @default("CASH")
+  spentOn      DateTime        @map("spent_on") @db.Date
+  status       String          @default("pending")
+  recurring    String?
+  reference    String?
+  approvedById String?         @map("approved_by_id") @db.Uuid
+  approvedAt   DateTime?       @map("approved_at") @db.Timestamptz(6)
+  createdById  String?         @map("created_by_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  voidedAt     DateTime?       @map("voided_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@index([businessId, spentOn])
+  @@map("expenses")
+  @@schema("core")
+}

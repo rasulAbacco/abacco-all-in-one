@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+generated/
+storage/
+out/
+.vite/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+.DS_Store
+bridge/release/
+e2e-failure-*.png

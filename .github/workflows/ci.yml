@@ -1,0 +1,106 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      PGPASSWORD: postgres
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - name: Create roles and databases
+        run: |
+          psql -h localhost -U postgres -f scripts/init-local-db.sql
+          for db in abacco_main abacco_health abacco_main_test abacco_health_test; do psql -h localhost -U postgres -c "CREATE DATABASE $db OWNER abacco_owner"; done
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run lint
+      - name: Migrate (dev + test databases)
+        env:
+          MIGRATION_MAIN_URL: postgresql://abacco_owner:abacco_owner_dev@localhost:5432/abacco_main?schema=core
+          MIGRATION_HEALTH_URL: postgresql://abacco_owner:abacco_owner_dev@localhost:5432/abacco_health?schema=health
+        run: npm run db:migrate
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: node ../scripts/sync-shared.js --check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  bridge:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: bridge } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: bridge/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write throwaway compose secrets
+        run: |
+          r() { openssl rand -base64 32 | tr -d '\n/+='; }
+          cat > .env <<ENV
+          APP_URL=http://localhost:8080
+          POSTGRES_SUPERUSER_PASSWORD=$(r)
+          ABACCO_OWNER_PASSWORD=$(r)
+          ABACCO_APP_PASSWORD=$(r)
+          JWT_SECRET=$(r)$(r)
+          JWT_REFRESH_SECRET=$(r)$(r)
+          PLATFORM_JWT_SECRET=$(r)$(r)
+          ENCRYPTION_KEYS=v1:$(openssl rand -base64 32)
+          PLATFORM_MFA_REQUIRED=false
+          ENV
+      - run: docker compose up -d --build
+      - name: Wait for the stack
+        run: for i in $(seq 1 60); do curl -fsS http://localhost:8080/healthz && exit 0; sleep 3; done; docker compose ps; exit 1
+      - name: Demo data for the browser test
+        run: docker compose run --rm -e SEED_DEMO=true -e PLATFORM_ADMIN_EMAIL=admin@abacco.test -e PLATFORM_ADMIN_PASSWORD=ci-only-admin-password migrate
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run e2e
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_ADMIN_PASSWORD: ci-only-admin-password
+          CHROME_PATH: /usr/bin/google-chrome
+      - if: failure()
+        run: docker compose logs --no-color | tail -300
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-screenshots, path: frontend/e2e-failure-*.png, if-no-files-found: ignore }

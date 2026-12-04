@@ -1,0 +1,371 @@
+// ───────────────────────────── core: identity, access, system ─────────────────────────────
+
+/// One business = one platform instance / branch (e.g. RESTAURANT, SUPERMARKET).
+model Business {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  type        String
+  engine      String
+  name        String
+  legalName   String?   @map("legal_name")
+  code        String?
+  email       String?
+  phone       String?
+  address     Json      @default("{}")
+  timezone    String    @default("America/New_York")
+  currency    String    @default("USD") @db.Char(3)
+  locale      String    @default("en-US")
+  taxId       String?   @map("tax_id")
+  status      String    @default("active")
+  logoUrl     String?   @map("logo_url")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  isActive    Boolean   @default(true) @map("is_active")
+  settings    BusinessSetting?
+  modules     BusinessModule[]
+  access      UserBusinessAccess[]
+
+  @@index([accountId])
+  @@index([type])
+  @@map("businesses")
+  @@schema("core")
+}
+
+/// Typed money/tax settings in columns; everything else in JSON.
+model BusinessSetting {
+  businessId          String   @id @map("business_id") @db.Uuid
+  business            Business @relation(fields: [businessId], references: [id])
+  accountId           String   @map("account_id") @db.Uuid
+  pricesIncludeTax    Boolean  @default(false) @map("prices_include_tax")
+  defaultTaxGroupId   String?  @map("default_tax_group_id") @db.Uuid
+  serviceChargeRate   Decimal  @default(0) @map("service_charge_rate") @db.Decimal(7, 4)
+  maxDiscountPercent  Decimal  @default(10) @map("max_discount_percent") @db.Decimal(7, 4)
+  roundingIncrementCents Int   @default(1) @map("rounding_increment_cents")
+  receiptHeader       String?  @map("receipt_header")
+  receiptFooter       String?  @map("receipt_footer")
+  invoicePrefix       String   @default("INV") @map("invoice_prefix")
+  orderPrefix         String   @default("ORD") @map("order_prefix")
+  unitSystem          String   @default("imperial") @map("unit_system")
+  theme               Json     @default("{}")
+  data                Json     @default("{}")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("business_settings")
+  @@schema("core")
+}
+
+/// Per-business module overrides on top of business-type defaults.
+model BusinessModule {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id])
+  moduleKey  String   @map("module_key")
+  enabled    Boolean  @default(true)
+  source     String   @default("owner")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, moduleKey])
+  @@map("business_modules")
+  @@schema("core")
+}
+
+/// One login per person, scoped to an account.
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  accountId          String    @map("account_id") @db.Uuid
+  email              String    @unique
+  username           String?
+  name               String
+  phone              String?
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  isOwner            Boolean   @default(false) @map("is_owner")
+  mfaSecretEnc       String?   @map("mfa_secret_enc")
+  mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
+  backupCodes        String[]  @default([]) @map("backup_codes")
+  failedLogins       Int       @default(0) @map("failed_logins")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  tokenVersion       Int       @default(0) @map("token_version")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdById        String?   @map("created_by_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  access             UserBusinessAccess[]
+  refreshTokens      RefreshToken[]
+
+  @@unique([accountId, username])
+  @@index([accountId])
+  @@map("users")
+  @@schema("core")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String?  @map("business_id") @db.Uuid
+  key         String
+  name        String
+  level       Int      @default(10)
+  permissions String[] @default([])
+  limits      Json     @default("{}")
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  access      UserBusinessAccess[]
+
+  @@unique([accountId, businessId, key])
+  @@map("roles")
+  @@schema("core")
+}
+
+model UserBusinessAccess {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id])
+  businessId String   @map("business_id") @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id])
+  roleId     String   @map("role_id") @db.Uuid
+  role       Role     @relation(fields: [roleId], references: [id])
+  pinHash    String?  @map("pin_hash")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, businessId])
+  @@index([businessId])
+  @@map("user_business_access")
+  @@schema("core")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  tokenHash  String    @unique @map("token_hash")
+  familyId   String    @map("family_id") @db.Uuid
+  deviceId   String?   @map("device_id")
+  ip         String?
+  userAgent  String?   @map("user_agent")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedBy String?   @map("replaced_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+  @@schema("core")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("password_reset_tokens")
+  @@schema("core")
+}
+
+model LoginHistory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  accountId String?  @map("account_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  email     String
+  success   Boolean
+  reason    String?
+  ip        String?
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt])
+  @@map("login_history")
+  @@schema("core")
+}
+
+model Device {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  name        String
+  kind        String    @default("pos")
+  prefix      String
+  pairingCodeHash String? @map("pairing_code_hash")
+  pairedAt    DateTime? @map("paired_at") @db.Timestamptz(6)
+  publicKey   String?   @map("public_key")
+  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  settings    Json      @default("{}")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, prefix])
+  @@map("devices")
+  @@schema("core")
+}
+
+model OverrideRequest {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  permission   String
+  requestedById String   @map("requested_by_id") @db.Uuid
+  approvedById String?   @map("approved_by_id") @db.Uuid
+  reason       String?
+  context      Json      @default("{}")
+  status       String    @default("pending")
+  tokenHash    String?   @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@map("override_requests")
+  @@schema("core")
+}
+
+/// Append-only customer-side audit log.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String?  @map("business_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entity     String?
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  meta       Json     @default("{}")
+  ip         String?
+  requestId  String?  @map("request_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@index([accountId, createdAt])
+  @@map("audit_logs")
+  @@schema("core")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String?   @map("account_id") @db.Uuid
+  businessId  String?   @map("business_id") @db.Uuid
+  type        String
+  payload     Json
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+  @@schema("core")
+}
+
+/// Change log for Device Bridge / offline pull sync (cursor = seq).
+model ChangeLog {
+  seq        BigInt   @id @default(autoincrement())
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  entity     String
+  recordId   String   @map("record_id")
+  op         String
+  version    Int      @default(1)
+  deviceId   String?  @map("device_id")
+  payload    Json
+  changedAt  DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  @@index([businessId, seq])
+  @@map("change_log")
+  @@schema("core")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  key          String
+  method       String
+  path         String
+  requestHash  String   @map("request_hash")
+  status       Int?
+  response     Json?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([businessId, key])
+  @@map("idempotency_keys")
+  @@schema("core")
+}
+
+model NumberSequence {
+  businessId String @map("business_id") @db.Uuid
+  type       String
+  prefix     String
+  nextValue  Int    @default(1) @map("next_value")
+  padding    Int    @default(6)
+
+  @@id([businessId, type])
+  @@map("number_sequences")
+  @@schema("core")
+}
+
+model FileObject {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  storageKey  String    @map("storage_key")
+  fileName    String    @map("file_name")
+  mimeType    String    @map("mime_type")
+  sizeBytes   Int       @map("size_bytes")
+  entity      String?
+  entityId    String?   @map("entity_id")
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([businessId, entity, entityId])
+  @@map("files")
+  @@schema("core")
+}
+
+model Notification {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  businessId String    @map("business_id") @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  channel    String    @default("in_app")
+  type       String
+  title      String
+  body       String?
+  data       Json      @default("{}")
+  status     String    @default("pending")
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, userId, createdAt])
+  @@map("notifications")
+  @@schema("core")
+}
+
+/// Non-PHI revenue summaries (incl. rows from the Health DB on health.invoice.paid).
+model RevenueEntry {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  date       DateTime @db.Date
+  amountCents BigInt  @map("amount_cents")
+  method     String
+  source     String
+  sourceRef  String   @map("source_ref")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([source, sourceRef])
+  @@index([businessId, date])
+  @@map("revenue_entries")
+  @@schema("core")
+}

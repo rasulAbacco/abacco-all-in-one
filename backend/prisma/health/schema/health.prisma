@@ -1,0 +1,295 @@
+// ───────────────────────────── health schema (PHI) ─────────────────────────────
+// Dental clinic, Skin clinic, General clinic, Hospital. account_id / business_id refer to Main DB ids (no FK).
+
+model Patient {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  mrn          String
+  firstName    String    @map("first_name")
+  lastName     String    @map("last_name")
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  sex          String?
+  phone        String?
+  email        String?
+  address      Json      @default("{}")
+  insuranceEnc String?   @map("insurance_enc")
+  allergies    String[]  @default([])
+  alerts       String[]  @default([])
+  status       String    @default("active")
+  createdById  String?   @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  appointments Appointment[]
+  encounters   Encounter[]
+  consents     Consent[]
+
+  @@unique([businessId, mrn])
+  @@index([businessId, lastName])
+  @@map("patients")
+  @@schema("health")
+}
+
+model Provider {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  name        String
+  specialty   String?
+  licenceNo   String?  @map("licence_no")
+  color       String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("providers")
+  @@schema("health")
+}
+
+/// Services / procedures with fees (fee schedule).
+model HealthService {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  code        String
+  name        String
+  category    String?
+  feeCents    BigInt   @map("fee_cents")
+  durationMin Int      @default(30) @map("duration_min")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("health_services")
+  @@schema("health")
+}
+
+model Appointment {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  patientId   String    @map("patient_id") @db.Uuid
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  providerId  String?   @map("provider_id") @db.Uuid
+  serviceId   String?   @map("service_id") @db.Uuid
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime  @map("ends_at") @db.Timestamptz(6)
+  resource    String?
+  status      String    @default("BOOKED")
+  reason      String?
+  checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz(6)
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, startsAt])
+  @@map("appointments")
+  @@schema("health")
+}
+
+model Encounter {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  accountId   String          @map("account_id") @db.Uuid
+  businessId  String          @map("business_id") @db.Uuid
+  patientId   String          @map("patient_id") @db.Uuid
+  patient     Patient         @relation(fields: [patientId], references: [id])
+  appointmentId String?       @map("appointment_id") @db.Uuid
+  providerId  String?         @map("provider_id") @db.Uuid
+  kind        String          @default("visit")
+  status      String          @default("open")
+  vitals      Json            @default("{}")
+  startedAt   DateTime        @default(now()) @map("started_at") @db.Timestamptz(6)
+  closedAt    DateTime?       @map("closed_at") @db.Timestamptz(6)
+  notes       ClinicalNote[]
+
+  @@index([businessId, patientId])
+  @@map("encounters")
+  @@schema("health")
+}
+
+/// Versioned; signed notes are never edited — corrections become addenda.
+model ClinicalNote {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  encounterId String    @map("encounter_id") @db.Uuid
+  encounter   Encounter @relation(fields: [encounterId], references: [id])
+  patientId   String    @map("patient_id") @db.Uuid
+  authorId    String    @map("author_id") @db.Uuid
+  kind        String    @default("SOAP")
+  content     Json
+  status      String    @default("draft")
+  version     Int       @default(1)
+  parentNoteId String?  @map("parent_note_id") @db.Uuid
+  signedAt    DateTime? @map("signed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([patientId, createdAt])
+  @@map("clinical_notes")
+  @@schema("health")
+}
+
+/// Specialty records: dental tooth chart entries, skin injectables/photos, hospital admissions, lab results.
+model ClinicalRecord {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  patientId   String   @map("patient_id") @db.Uuid
+  encounterId String?  @map("encounter_id") @db.Uuid
+  kind        String
+  data        Json
+  recordedById String? @map("recorded_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, patientId, kind])
+  @@map("clinical_records")
+  @@schema("health")
+}
+
+model TreatmentPlan {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  patientId   String   @map("patient_id") @db.Uuid
+  title       String
+  status      String   @default("proposed")
+  items       Json     @default("[]")
+  totalCents  BigInt   @default(0) @map("total_cents")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, patientId])
+  @@map("treatment_plans")
+  @@schema("health")
+}
+
+model Consent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  patientId   String    @map("patient_id") @db.Uuid
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  kind        String
+  version     String    @default("1")
+  signedAt    DateTime? @map("signed_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  signatureRef String?  @map("signature_ref")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([patientId])
+  @@map("consents")
+  @@schema("health")
+}
+
+model Bed {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  ward        String
+  code        String
+  status      String   @default("available")
+  patientId   String?  @map("patient_id") @db.Uuid
+  admittedAt  DateTime? @map("admitted_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("beds")
+  @@schema("health")
+}
+
+model HealthInvoice {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  accountId   String              @map("account_id") @db.Uuid
+  businessId  String              @map("business_id") @db.Uuid
+  number      String
+  patientId   String              @map("patient_id") @db.Uuid
+  encounterId String?             @map("encounter_id") @db.Uuid
+  status      String              @default("open")
+  subtotalCents BigInt            @default(0) @map("subtotal_cents")
+  discountCents BigInt            @default(0) @map("discount_cents")
+  taxCents    BigInt              @default(0) @map("tax_cents")
+  totalCents  BigInt              @default(0) @map("total_cents")
+  paidCents   BigInt              @default(0) @map("paid_cents")
+  insuranceCents BigInt           @default(0) @map("insurance_cents")
+  createdById String?             @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lines       HealthInvoiceLine[]
+  payments    HealthPayment[]
+
+  @@unique([businessId, number])
+  @@index([businessId, patientId])
+  @@map("health_invoices")
+  @@schema("health")
+}
+
+model HealthInvoiceLine {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  accountId   String        @map("account_id") @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  invoiceId   String        @map("invoice_id") @db.Uuid
+  invoice     HealthInvoice @relation(fields: [invoiceId], references: [id])
+  serviceId   String?       @map("service_id") @db.Uuid
+  description String
+  quantity    Decimal       @default(1) @db.Decimal(12, 3)
+  unitCents   BigInt        @map("unit_cents")
+  totalCents  BigInt        @map("total_cents")
+  toothNumber String?       @map("tooth_number")
+
+  @@index([invoiceId])
+  @@map("health_invoice_lines")
+  @@schema("health")
+}
+
+model HealthPayment {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  accountId   String        @map("account_id") @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  invoiceId   String        @map("invoice_id") @db.Uuid
+  invoice     HealthInvoice @relation(fields: [invoiceId], references: [id])
+  method      String
+  payer       String        @default("patient")
+  amountCents BigInt        @map("amount_cents")
+  reference   String?
+  idempotencyKey String?    @map("idempotency_key")
+  createdById String?       @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, idempotencyKey])
+  @@map("health_payments")
+  @@schema("health")
+}
+
+/// Append-only. Every PHI read/write.
+model PhiAccessLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  patientId   String?  @map("patient_id") @db.Uuid
+  action      String
+  section     String
+  reason      String?
+  breakGlass  Boolean  @default(false) @map("break_glass")
+  ip          String?
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@index([patientId, createdAt])
+  @@map("phi_access_logs")
+  @@schema("health")
+}
+
+model HealthNumberSequence {
+  businessId String @map("business_id") @db.Uuid
+  type       String
+  prefix     String
+  nextValue  Int    @default(1) @map("next_value")
+  padding    Int    @default(6)
+
+  @@id([businessId, type])
+  @@map("number_sequences")
+  @@schema("health")
+}

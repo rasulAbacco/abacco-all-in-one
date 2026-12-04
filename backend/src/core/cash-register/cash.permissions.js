@@ -1,0 +1,1 @@
+export const CASH_PERMISSIONS = { view: 'cash.session.view', open: 'cash.session.open', close: 'cash.session.close', movement: 'cash.movement.create', drawer: 'cash.drawer.open', registers: 'settings.business.manage' };

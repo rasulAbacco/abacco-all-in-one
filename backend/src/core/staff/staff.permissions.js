@@ -1,0 +1,1 @@
+export const STAFF_PERMISSIONS = { view: 'staff.staff.view', manage: 'staff.staff.manage', clock: 'staff.time.clock', time: 'staff.time.manage', shifts: 'staff.shift.manage', leaveRequest: 'staff.leave.request', leaveApprove: 'staff.leave.approve' };

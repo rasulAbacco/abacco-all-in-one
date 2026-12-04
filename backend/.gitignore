@@ -1,0 +1,8 @@
+node_modules/
+generated/
+storage/
+coverage/
+.env
+.env.*
+!.env.example
+*.log

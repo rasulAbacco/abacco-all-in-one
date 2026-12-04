@@ -1,0 +1,13 @@
+// Abacco Main DB — platform, core, food, retail, special (no PHI).
+// Multi-file schema: every *.prisma file in this folder is part of the main schema.
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../../../generated/main"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("MAIN_DATABASE_URL")
+  directUrl = env("MIGRATION_MAIN_URL")
+  schemas   = ["platform", "core", "food", "retail", "special"]
+}

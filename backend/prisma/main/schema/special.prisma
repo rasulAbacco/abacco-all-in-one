@@ -1,0 +1,193 @@
+// ───────────────────────────── special engine: hotel_ and liquor_ tables ─────────────────────────────
+
+model HotelRoomType {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  accountId   String      @map("account_id") @db.Uuid
+  businessId  String      @map("business_id") @db.Uuid
+  name        String
+  baseRateCents BigInt    @map("base_rate_cents")
+  maxOccupancy Int        @default(2) @map("max_occupancy")
+  description String?
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  rooms       HotelRoom[]
+
+  @@map("hotel_room_types")
+  @@schema("special")
+}
+
+model HotelRoom {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  accountId   String        @map("account_id") @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  roomTypeId  String        @map("room_type_id") @db.Uuid
+  roomType    HotelRoomType @relation(fields: [roomTypeId], references: [id])
+  number      String
+  floor       String?
+  status      String        @default("VACANT_CLEAN")
+  features    String[]      @default([])
+  isActive    Boolean       @default(true) @map("is_active")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@map("hotel_rooms")
+  @@schema("special")
+}
+
+model HotelReservation {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  accountId   String       @map("account_id") @db.Uuid
+  businessId  String       @map("business_id") @db.Uuid
+  number      String
+  customerId  String?      @map("customer_id") @db.Uuid
+  guestName   String       @map("guest_name")
+  phone       String?
+  email       String?
+  roomTypeId  String       @map("room_type_id") @db.Uuid
+  roomId      String?      @map("room_id") @db.Uuid
+  arrival     DateTime     @db.Date
+  departure   DateTime     @db.Date
+  adults      Int          @default(1)
+  children    Int          @default(0)
+  rateCents   BigInt       @map("rate_cents")
+  status      String       @default("CONFIRMED")
+  source      String       @default("direct")
+  notes       String?
+  checkedInAt DateTime?    @map("checked_in_at") @db.Timestamptz(6)
+  checkedOutAt DateTime?   @map("checked_out_at") @db.Timestamptz(6)
+  createdById String?      @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  folio       HotelFolio?
+
+  @@unique([businessId, number])
+  @@index([businessId, arrival])
+  @@map("hotel_reservations")
+  @@schema("special")
+}
+
+model HotelFolio {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  accountId     String           @map("account_id") @db.Uuid
+  businessId    String           @map("business_id") @db.Uuid
+  reservationId String           @unique @map("reservation_id") @db.Uuid
+  reservation   HotelReservation @relation(fields: [reservationId], references: [id])
+  status        String           @default("open")
+  orderId       String?          @map("order_id") @db.Uuid
+  balanceCents  BigInt           @default(0) @map("balance_cents")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines         HotelFolioLine[]
+
+  @@map("hotel_folios")
+  @@schema("special")
+}
+
+model HotelFolioLine {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  accountId   String     @map("account_id") @db.Uuid
+  businessId  String     @map("business_id") @db.Uuid
+  folioId     String     @map("folio_id") @db.Uuid
+  folio       HotelFolio @relation(fields: [folioId], references: [id])
+  kind        String
+  description String
+  amountCents BigInt     @map("amount_cents")
+  taxCents    BigInt     @default(0) @map("tax_cents")
+  postedOn    DateTime   @map("posted_on") @db.Date
+  userId      String?    @map("user_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([folioId])
+  @@map("hotel_folio_lines")
+  @@schema("special")
+}
+
+model HotelHousekeepingTask {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  roomId      String    @map("room_id") @db.Uuid
+  kind        String    @default("clean")
+  status      String    @default("pending")
+  assignedToId String?  @map("assigned_to_id") @db.Uuid
+  notes       String?
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, status])
+  @@map("hotel_housekeeping_tasks")
+  @@schema("special")
+}
+
+// ── liquor wholesaler ──
+/// Licences: the wholesaler's own and each customer's (sales blocked if expired).
+model LiquorLicence {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  holderType  String   @map("holder_type")
+  customerId  String?  @map("customer_id") @db.Uuid
+  number      String
+  licenceType String   @map("licence_type")
+  state       String?
+  expiresOn   DateTime @map("expires_on") @db.Date
+  status      String   @default("active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, customerId])
+  @@index([businessId, expiresOn])
+  @@map("liquor_licences")
+  @@schema("special")
+}
+
+model LiquorRoute {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  accountId   String           @map("account_id") @db.Uuid
+  businessId  String           @map("business_id") @db.Uuid
+  name        String
+  dayOfWeek   Int?             @map("day_of_week")
+  driverId    String?          @map("driver_id") @db.Uuid
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  deliveries  LiquorDelivery[]
+
+  @@map("liquor_routes")
+  @@schema("special")
+}
+
+model LiquorDelivery {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  accountId   String      @map("account_id") @db.Uuid
+  businessId  String      @map("business_id") @db.Uuid
+  number      String
+  routeId     String?     @map("route_id") @db.Uuid
+  route       LiquorRoute? @relation(fields: [routeId], references: [id])
+  orderId     String      @map("order_id") @db.Uuid
+  customerId  String?     @map("customer_id") @db.Uuid
+  status      String      @default("scheduled")
+  scheduledOn DateTime    @map("scheduled_on") @db.Date
+  deliveredAt DateTime?   @map("delivered_at") @db.Timestamptz(6)
+  proof       Json        @default("{}")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@index([businessId, scheduledOn])
+  @@map("liquor_deliveries")
+  @@schema("special")
+}
+
+model LiquorExciseReport {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  period      String
+  state       String?
+  totals      Json     @default("{}")
+  status      String   @default("draft")
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, period])
+  @@map("liquor_excise_reports")
+  @@schema("special")
+}

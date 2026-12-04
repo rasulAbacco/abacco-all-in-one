@@ -1,0 +1,37 @@
+{
+  "name": "@abacco/bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Abacco Device Bridge: local HTTPS service for receipt/kitchen printers, cash drawers and scales, paired to one business.",
+  "type": "module",
+  "main": "src/electron/main.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "electron .",
+    "serve": "node src/cli.js",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint src test",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "selfsigned": "^2.4.1"
+  },
+  "optionalDependencies": {
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.0.0"
+  },
+  "build": {
+    "appId": "com.abacco.bridge",
+    "productName": "Abacco Bridge",
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.business" },
+    "linux": { "target": "AppImage" }
+  }
+}

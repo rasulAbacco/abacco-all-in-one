@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Dark mode is opt-in per screen: a screen adds .pos-dark to its root when the shared theme (sidebar/top bar toggle,
+   also shown in the POS and kitchen top bars) is dark. Food- and retail-engine businesses get dark page content in the back
+   office, the Restaurant POS and the kitchen display. Anything that must stay light (printed receipts) is marked
+   .pos-light. */
+@custom-variant dark (&:where(.pos-dark, .pos-dark *):not(:where(.pos-light, .pos-light *)));
+
+:root {
+  --brand: #3FA34D;
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+/* Tailwind 4 defaults borders to currentColor; keep the soft slate borders the screens were designed with. */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-slate-200, currentColor); }
+  /* Same soft borders on dark surfaces, and native controls (selects, date pickers, scrollbars) in dark colours. */
+  :where(.pos-dark, .pos-dark *):not(:where(.pos-light, .pos-light *)) { border-color: rgb(255 255 255 / 0.1); }
+  .pos-dark { color-scheme: dark; }
+  .pos-light { color-scheme: light; }
+}
+body { @apply bg-slate-50 text-slate-900 antialiased; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 80mm; }
+}

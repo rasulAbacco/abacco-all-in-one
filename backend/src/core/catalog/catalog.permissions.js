@@ -1,0 +1,1 @@
+export const CATALOG_PERMISSIONS = { view: 'catalog.product.view', manage: 'catalog.product.manage', categories: 'catalog.category.manage', price: 'catalog.price.change', availability: 'catalog.availability.toggle' };

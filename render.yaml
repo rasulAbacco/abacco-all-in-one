@@ -1,0 +1,90 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec). Secrets are `sync: false`: enter them in the
+# Render dashboard; they are never stored in this file. PHI note: run Health platforms only on a plan/region
+# covered by a signed BAA with every vendor that stores or processes PHI (Render, database, storage, email).
+databases:
+  - name: abacco-main-db
+    databaseName: abacco_main
+    plan: standard
+    postgresMajorVersion: "16"
+  - name: abacco-health-db
+    databaseName: abacco_health
+    plan: standard
+    postgresMajorVersion: "16"
+
+services:
+  - type: redis
+    name: abacco-redis
+    plan: starter
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: abacco-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: standard
+    healthCheckPath: /readyz
+    preDeployCommand: scripts/release.js
+    disk: { name: abacco-files, mountPath: /app/storage, sizeGB: 10 }
+    envVars: &apienv
+      - { key: NODE_ENV, value: production }
+      - { key: PORT, value: "5001" }
+      - { key: OUTBOX_PUBLISHER, value: worker }
+      - { key: HEALTH_ENABLED, value: "true" }
+      - { key: PLATFORM_MFA_REQUIRED, value: "true" }
+      - { key: PLATFORM_PATH, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: API_URL, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      # App role (RLS enforced) and owner role (migrations). Create both roles once with deploy/postgres-init.sql.
+      - { key: MAIN_DATABASE_URL, sync: false }
+      - { key: HEALTH_DATABASE_URL, sync: false }
+      - { key: MIGRATION_MAIN_URL, sync: false }
+      - { key: MIGRATION_HEALTH_URL, sync: false }
+      - { key: REDIS_URL, fromService: { type: redis, name: abacco-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: JWT_REFRESH_SECRET, generateValue: true }
+      - { key: PLATFORM_JWT_SECRET, generateValue: true }
+      - { key: ENCRYPTION_KEYS, sync: false }
+      - { key: PLATFORM_ADMIN_EMAIL, sync: false }
+      - { key: PLATFORM_ADMIN_PASSWORD, sync: false }
+      - { key: PLATFORM_IP_ALLOWLIST, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      # Only the local storage driver is implemented today; keep uploads on a persistent disk.
+      - { key: STORAGE_DRIVER, value: local }
+      - { key: STORAGE_LOCAL_DIR, value: /app/storage }
+
+  - type: worker
+    name: abacco-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: src/worker.js
+    plan: starter
+    envVars: *apienv
+
+  - type: worker
+    name: abacco-cron
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: src/cron.js
+    plan: starter
+    envVars: *apienv
+
+  # Web app + same-origin reverse proxy to the API (refresh cookies are SameSite=Strict).
+  - type: web
+    name: abacco-web
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - { key: API_UPSTREAM, sync: false }   # e.g. http://abacco-api:5001 (Render private network)

@@ -1,0 +1,256 @@
+openapi: 3.1.0
+info:
+  title: Abacco All-in-One API (core flows)
+  version: 1.0.0
+  description: |
+    Hand-written contract for the flows client apps depend on most (auth, POS sale, payments, refunds,
+    offline sync, device pairing, Platform Admin sign-in). The complete list of 389 endpoints with
+    permissions and module gates is in `endpoints.md` (generated from the route files).
+
+    Conventions
+    - Tenant calls: `Authorization: Bearer <access token>` (15 min, audience `customer`) and `X-Business-Id`.
+      The server derives the account from the user and re-checks membership, plan state, enabled modules
+      and the permission on every call. A business id the user cannot access returns 403.
+    - Refresh token: httpOnly, SameSite=Strict cookie scoped to `/api/v1/auth`, rotated on every use;
+      reuse of an old token revokes the whole session family.
+    - State-changing calls from browsers send `X-Requested-With: abacco` (CSRF guard on cookie endpoints).
+    - Money is integer cents; quantities are decimals with 3 places.
+    - Money and stock writes accept `Idempotency-Key` (8–100 chars); a replay returns the first response
+      with header `Idempotent-Replay: true`.
+    - Errors: `{ "error": { "code": "STRING", "message": "...", "details": {}, "requestId": "req_..." } }`.
+servers:
+  - url: http://localhost:5001
+security:
+  - bearer: []
+tags:
+  - name: Auth
+  - name: Sales
+  - name: Sync
+  - name: Devices
+  - name: Platform
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string, maxLength: 128 } } } } }
+      responses:
+        '200':
+          description: Signed in (sets the refresh cookie) or MFA required.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/Session'
+                      - { type: object, properties: { mfaRequired: { const: true }, mfaToken: { type: string } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/mfa/verify:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Complete sign-in with a TOTP or backup code
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [mfaToken, code], properties: { mfaToken: { type: string }, code: { type: string } } } } } }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Session' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotate the refresh cookie and get a new access token
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '200': { description: New session, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Session' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: { '200': { description: Signed out; refresh family revoked } }
+  /api/v1/me/entitlements:
+    get:
+      tags: [Auth]
+      summary: Role, permissions, modules, plan state, settings and platform config for the active business
+      parameters: [{ $ref: '#/components/parameters/Business' }]
+      responses:
+        '200':
+          description: Entitlements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      businessId: { type: string, format: uuid }
+                      businessType: { type: string, example: SUPERMARKET }
+                      engine: { type: string, enum: [food, retail, health, special] }
+                      role: { type: object, properties: { key: { type: string }, name: { type: string }, level: { type: integer } } }
+                      permissions: { type: array, items: { type: string }, example: [orders.order.create, payments.payment.take] }
+                      modules: { type: array, items: { type: string } }
+                      plan: { type: object, properties: { state: { type: string, enum: [TRIAL, ACTIVE, GRACE, LIMITED, SUSPENDED, CANCELLED] }, daysLeft: { type: integer }, limitedMode: { type: string } } }
+                      settings: { type: object }
+                      typeConfig: { type: object, description: Platform definition (theme, posMode, orderTypes, labels) }
+  /api/v1/orders/checkout:
+    post:
+      tags: [Sales]
+      summary: One-step sale (create order, price on the server, take payments, deduct stock, close)
+      description: Prices, taxes and discounts are recomputed on the server; client totals are ignored. Requires an open cash session when the business setting requires it.
+      parameters: [{ $ref: '#/components/parameters/Business' }, { $ref: '#/components/parameters/Idempotency' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                clientId: { type: string, minLength: 8, maxLength: 64, description: Client-generated id; a second checkout with the same id returns the first sale }
+                orderType: { type: string, enum: [COUNTER, DINE_IN, TAKEAWAY, DELIVERY, PICKUP, TAB, ONLINE] }
+                customerId: { type: [string, 'null'], format: uuid }
+                sendToKitchen: { type: boolean, default: false }
+                billDiscount: { type: [object, 'null'], properties: { type: { enum: [percent, amount] }, value: { type: number }, reason: { type: string } } }
+                lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/LineInput' } }
+                payments: { type: array, items: { $ref: '#/components/schemas/Tender' } }
+      responses:
+        '201': { description: Sale completed, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { order: { $ref: '#/components/schemas/Order' }, changeCents: { type: integer } } } } } } } }
+        '402': { description: Plan expired or limited, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '200': { description: Replay of the same clientId (the first sale is returned unchanged) }
+        '403': { description: Missing permission, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Manager approval needed (code OVERRIDE_REQUIRED: create /overrides, approve with PIN, retry with X-Override-Token) or a concurrent change', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Validation failed (VALIDATION_FAILED) or a business rule (e.g. insufficient stock, no open cash session)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/v1/orders/{id}/payments:
+    post:
+      tags: [Sales]
+      summary: Take one or more tenders on an open order (split payment)
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Business' }, { $ref: '#/components/parameters/Idempotency' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [payments], properties: { payments: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Tender' } }, customerId: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: Payment recorded; order is PAID when fully paid, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { order: { $ref: '#/components/schemas/Order' }, changeCents: { type: integer }, dueCents: { type: integer } } } } } } } }
+  /api/v1/orders/{id}/refunds:
+    post:
+      tags: [Sales]
+      summary: Refund some lines or the whole sale (restock optional)
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Business' }, { $ref: '#/components/parameters/Idempotency' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                all: { type: boolean }
+                lines: { type: array, items: { type: object, properties: { orderLineId: { type: string, format: uuid }, quantity: { type: number } } } }
+                method: { type: string, enum: [ORIGINAL, CASH, CARD, UPI, MOBILE_WALLET, STORE_CREDIT, GIFT_CARD, HOUSE_ACCOUNT, OTHER] }
+                reason: { type: string, minLength: 2 }
+                restock: { type: boolean, default: true }
+      responses: { '201': { description: Refund created }, '409': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } }
+  /sync/v1/snapshot:
+    get:
+      tags: [Sync]
+      summary: Full POS data set for offline selling, with the change cursor taken before reading
+      parameters: [{ $ref: '#/components/parameters/Business' }, { name: X-Device-Id, in: header, schema: { type: string, format: uuid }, description: Optional; must be an active device paired to this business }]
+      responses: { '200': { description: 'cursor, business, settings, modules, products, categories, paymentMethods and engine sections (e.g. tables)' } }
+  /sync/v1/pull:
+    get:
+      tags: [Sync]
+      parameters: [{ $ref: '#/components/parameters/Business' }, { name: cursor, in: query, schema: { type: integer, minimum: 0 } }, { name: limit, in: query, schema: { type: integer } }]
+      responses: { '200': { description: Change-log entries after the cursor (product, category, customer, order, stock_movement) } }
+  /sync/v1/push:
+    post:
+      tags: [Sync]
+      summary: Upload sales made offline. Each mutation runs in its own transaction and is idempotent on clientId.
+      parameters: [{ $ref: '#/components/parameters/Business' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mutations:
+                  type: array
+                  items: { type: object, required: [clientId, type, payload], properties: { clientId: { type: string }, type: { const: sale }, createdAt: { type: string, format: date-time }, payload: { type: object, description: Same body as /orders/checkout plus clientTotalCents and soldAt } } }
+      responses: { '200': { description: 'Per-mutation results: applied | duplicate | rejected (with code and message); server totals are authoritative' } }
+  /api/v1/device/pair:
+    post:
+      tags: [Devices]
+      security: []
+      summary: Device Bridge exchanges a one-time pairing code for a device token
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string, minLength: 8, maxLength: 8 }, appVersion: { type: string } } } } } }
+      responses: { '200': { description: '{ deviceToken (audience device, 30 days, revocable), device, business }' }, '422': { $ref: '#/components/responses/Error' } }
+  /platform/api/v1/auth/login:
+    post:
+      tags: [Platform]
+      security: []
+      summary: Platform Admin sign-in (separate users, secret, cookie and permissions; MFA enforced)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } } }
+      responses: { '200': { description: '{ accessToken, admin, mfaSetupRequired } or { mfaRequired, mfaToken }' }, '401': { $ref: '#/components/responses/Error' } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Business: { name: X-Business-Id, in: header, required: true, schema: { type: string, format: uuid } }
+    Idempotency: { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 100 } }
+    Csrf: { name: X-Requested-With, in: header, required: true, schema: { const: abacco } }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object }, requestId: { type: string } } } }
+    Session:
+      type: object
+      properties:
+        accessToken: { type: string }
+        user: { type: object, properties: { id: { type: string }, email: { type: string }, name: { type: string }, mfaEnabled: { type: boolean } } }
+        businesses: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, type: { type: string }, role: { type: string } } } }
+    LineInput:
+      type: object
+      properties:
+        productId: { type: [string, 'null'], format: uuid }
+        variantId: { type: [string, 'null'], format: uuid }
+        name: { type: string, description: Open (custom) item name when no productId }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        modifierIds: { type: array, items: { type: string, format: uuid } }
+        priceOverrideCents: { type: [integer, 'null'], description: Needs orders.price.override or a manager override }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+        notes: { type: string, maxLength: 300 }
+    Tender:
+      type: object
+      required: [method, amountCents]
+      properties:
+        method: { type: string, enum: [CASH, CARD, UPI, MOBILE_WALLET, CHECK, GIFT_CARD, STORE_CREDIT, HOUSE_ACCOUNT, LOYALTY, OTHER] }
+        amountCents: { type: integer, minimum: 1 }
+        tipCents: { type: integer, minimum: 0 }
+        reference: { type: string }
+        giftCardCode: { type: string }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: ORD-000123 }
+        status: { type: string, enum: [OPEN, HELD, PARTIALLY_PAID, PAID, VOIDED, REFUNDED, PARTIALLY_REFUNDED, MERGED] }
+        orderType: { type: string }
+        subtotalCents: { type: integer }
+        lineDiscountCents: { type: integer }
+        billDiscountCents: { type: integer }
+        serviceChargeCents: { type: integer }
+        taxCents: { type: integer }
+        roundingCents: { type: integer }
+        totalCents: { type: integer }
+        paidCents: { type: integer }
+        refundedCents: { type: integer }
+        lines: { type: array, items: { type: object } }
+        payments: { type: array, items: { type: object } }

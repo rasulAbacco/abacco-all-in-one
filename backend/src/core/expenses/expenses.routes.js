@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { asyncHandler as h } from '../../shared/middleware/asyncHandler.js';
+import { authorize } from '../../shared/middleware/authorize.js';
+import { validate } from '../../shared/middleware/validate.js';
+import { idempotency } from '../../shared/middleware/idempotency.js';
+import { expensesController as c } from './expenses.controller.js';
+import { EXPENSE_PERMISSIONS as P } from './expenses.permissions.js';
+import * as v from './expenses.validation.js';
+
+export const expensesRoutes = Router();
+expensesRoutes.get('/categories', authorize(P.view, P.manage), h(c.categories));
+expensesRoutes.post('/categories', authorize(P.approve), validate({ body: v.categoryBody }), h(c.createCategory));
+expensesRoutes.patch('/categories/:id', authorize(P.approve), validate({ body: v.categoryBody.partial() }), h(c.updateCategory));
+expensesRoutes.get('/summary', authorize(P.view), validate({ query: z.object({ from: z.string().date().optional(), to: z.string().date().optional() }) }), h(c.summary));
+expensesRoutes.get('/', authorize(P.view, P.manage), validate({ query: v.expenseListQuery }), h(c.list));
+expensesRoutes.post('/', authorize(P.manage), idempotency(), validate({ body: v.expenseBody }), h(c.create));
+expensesRoutes.get('/:id', authorize(P.view, P.manage), h(c.get));
+expensesRoutes.patch('/:id', authorize(P.manage), validate({ body: v.expenseUpdate }), h(c.update));
+expensesRoutes.post('/:id/decision', authorize(P.approve), validate({ body: v.decisionBody }), h(c.decide));
+expensesRoutes.post('/:id/void', authorize(P.approve), validate({ body: v.voidBody }), h(c.void));

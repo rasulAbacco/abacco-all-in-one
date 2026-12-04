@@ -1,0 +1,124 @@
+# Abacco development checklist
+
+Legend: [x] implemented **and verified** (test or recorded run) · [~] implemented, not fully verified · [ ] not started
+Resume rule: work top to bottom; never tick without verification. Source of truth for status.
+
+## Stage 1 — Analysis
+- [x] Restaurant repo analysed (docs/architecture/00-reference-analysis.md)
+- [x] FreshFlow repo analysed
+- [x] Both PDFs read
+- [x] Feature inventory, architecture, schema design, roadmap docs
+
+## Stage 2 — Foundation, security, tenancy
+- [~] Monorepo (.gitignore, backend eslint + .env.example done; root scripts, prettier, frontend/bridge .env.example pending)
+- [x] Prisma main schema (platform, core, food, retail, special) + migration
+- [x] Prisma health schema + migration
+- [x] RLS migration + app role (verified by tests/security/tenant-isolation.test.js)
+- [x] Shared backend: config, logger, errors, middleware chain, db clients, withTenant, idempotency, outbox, number sequences
+- [x] Auth: register/onboarding, login, refresh rotation, logout, password reset, MFA TOTP, PIN login, sessions
+- [x] Accounts, businesses, users, roles, permissions, entitlements (/me, /me/entitlements)
+- [x] Audit logs
+- [x] Tests: auth, permissions + manager override, tenant isolation (two tenants)
+
+## Stage 3 — Core business
+- [x] Catalog (categories, units, products, variants, barcodes, modifiers, bundles, price history)
+- [~] Tax rates/groups + pricing engine + unit tests (frontend copy of the engine pending)
+- [x] Inventory (stock levels, movements, adjustments, counts, low-stock, batches)
+- [x] Suppliers, purchase orders, goods receipts
+- [x] Customers + CRM (notes, tags, feedback, loyalty ledger, house accounts)
+- [x] Orders, payments (adapter, multi-tender, split), invoices, refunds/returns/exchanges, void
+- [x] Cash register sessions + movements (open/close, over/short, X report)
+- [x] Expenses + categories + approval (void, never delete; pay from drawer)
+- [x] Staff, time clock, shifts, leave, timesheet
+- [x] Reports (sales, products, staff, tax, inventory, P&L, CSV export) + dashboard
+- [x] Notifications, files, import/export (products CSV), devices (pairing + device token)
+
+## Stage 4 — Platform Admin
+- [x] Separate auth + MFA + IP allowlist — API + admin UI at the hidden path (sign-in verified in browser E2E; MFA setup screen built, not browser-tested)
+- [x] Dashboard KPIs — API + UI (browser E2E)
+- [x] Accounts & businesses (create, edit, suspend, reactivate, detail) — API + UI; list/detail verified in browser E2E, create/suspend dialogs built
+- [~] Platforms & engines config, modules per account — API tested; no dedicated admin UI screen yet (plans screen edits modules per plan)
+- [x] Plans, subscriptions (trial, renew, extend, upgrade, state machine) — API + UI; lists verified in browser E2E, edit dialogs built
+- [~] Platform users/roles, audit, system health, jobs, maintenance mode, flags — API tested + UI built (compiles, lint clean; not browser-tested). Announcements and support tickets: API only
+- [~] Impersonation (audited) — API tested; no UI
+- [x] Tests: customer token rejected, platform permissions
+
+## Stage 4b — Restaurant (full)
+- [x] Floors/tables/table board, reservations — API + tests; table board UI (open/transfer/merge) with open + free verified in browser E2E
+- [x] POS order screen (table strip, menu browser, order ticket, modifiers, notes) — browser E2E: table → dishes with add-ons → send to kitchen
+- [x] KOT/KDS (stations, statuses, recall, priority, notes) — API + tests; KDS board browser E2E (New → Accepted → Preparing → Ready)
+- [x] Billing screen — browser E2E 2026-12-03 (`node e2e/restaurant-billing.mjs`, 9/9): 10% bill discount, void line, split by items, equal shares, split tender (card + cash), receipt, reload, void bill. Fixed on the way: bill/table screens stuck loading after a full page reload, voided items on the receipt, tenders missing from the receipt, table names missing in Billing, voided bill left tickets on the KDS (backend test added). Split by items / by seat now moves the dishes' KDS tickets to the new bill (a mixed ticket is split in two, keeping its station, status and timer; backend test)
+- [x] Recipes + auto stock deduction, waste log
+- [x] Restaurant reports, dashboard widgets — API + Reports/Dashboard UI (compiles; dashboard loads in browser E2E)
+- [x] E2E workflow test (API level, 11 tests)
+- [x] Round 2 (2026-12-03), US grocery and owner requests — browser E2E `node e2e/supermarket-pos.mjs` 31/31, run twice on a fresh database; backend 196 tests (new `tests/e2e/us-grocery.test.js`), frontend 98:
+  - Till: − / + quantity and a visible Remove button on every line, on new bills and on resumed (saved) bills (saved bills change on the server; removing a saved line is a void with reason, manager approval if the cashier lacks the permission)
+  - "Tax" instead of "GST" on every platform for non-Indian businesses (purchase orders, PO print/CSV, suppliers' Tax ID, tax-rate choices); Indian (INR) businesses keep GST/GSTIN. Tax maths unchanged
+  - UPI removed for US businesses (new businesses, and switched off on existing non-INR businesses by migration `20261203120000_us_tenders`; owners can switch it back on in Settings)
+  - EBT SNAP and EBT cash tenders for US Supermarket and Fruits & veggies (manual, card-terminal style). EBT SNAP is capped at the SNAP-eligible items still unpaid, on the till and on the server (`SNAP_LIMIT`)
+  - US product details on the product form (retail, USD): SNAP, WIC, minimum age, container deposit and containers per unit, aisle, country of origin, organic, local. SNAP / 21+ badges on bill lines
+  - ID check at the till for age-restricted items (Don't sell / ID checked, born on or before date shown), once per bill, recorded with the sale
+  - Bottle deposits added automatically with their item and following its quantity; bag fee button; both are untaxed, not stock-tracked items created with US grocery businesses
+  - "You saved" on the receipt; "You save" in the bill totals
+  - Barcode scanning in Inventory (scan anywhere opens that item's stock dialog with the pack quantity), in Add stock, and in PO receiving (each scan counts one; items not on the PO are flagged)
+  - Expiring tab in Inventory (lots with stock left, soonest first, red when expired or within 3 days); expiring batches on the Inventory report
+  - Sales report: items per bill, lines per bill, sales by hour of day (store time zone)
+  - Demo supermarket: US units (lb), SNAP/WIC flags, deposits, a 21+ beer
+- [ ] Next phase (agreed, not built): promotions (BOGO, mix & match, temporary price reductions, member prices), coupons, direct-store-delivery receiving, auto-reorder and shelf-gap audit, picking app and Instacart/DoorDash, live EBT/eWIC through a processor, lanes and items-per-minute
+
+## Stage 5 — Supermarket (full)
+- [x] Full-screen POS (scan, search, quick keys, scale, hold/resume, bill width, hotkeys) — browser E2E 2026-12-03 (`node e2e/supermarket-pos.mjs`, 20/20, run twice on a fresh database): keyboard-wedge scan, repeat scan, unknown code, scanner prefix (F7), SKU in search (F2), weighed item via the scale dialog, price-embedded scale label, bill width (F3), hold (F4), held bills + resume (F9), pay (F8), Enter/Esc. Fixed: scale labels never matched (label PLU is zero-padded, catalogue PLU is not); F4/F8/F9 acted behind open dialogs (F4 in the payment screen parked the bill); the payment screen kept the last sale's tenders; resuming a held bill while another resumed bill was on the till left that bill open; a failed hold lost the bill on resume; scanning with the receipt open now starts the next sale. Till moved onto the shared POS layout (theme toggle in its top bar)
+- [x] Payment modal (cash/change, card, split; UPI for Indian businesses only, EBT for US grocery), receipt — browser E2E: cash with change, 10% bill discount + card + cash split, receipt lists discount and both tenders; Print calls browser print and the print layout shows only the 80 mm receipt. Physical receipt printer through the Bridge: out of scope (not tested)
+- [x] Returns/refunds/exchanges — browser E2E: refund one item to cash (restocked), refund everything to store credit, exchange for a dearer item (balance taken in cash, receipt shows "Exchange credit"), exchange for a cheaper item (cash back shown). Added: Exchange screen in Sales & returns (there was no UI for it), refund result with the store-credit code (the code was never shown), amounts right-aligned in tables
+- [x] Register open/close, cashier shifts — API + tests; browser E2E: open with float, cash out, close with a denomination count (over/short), closed-session history, reopen. Fixed: the "Closed" summary stayed on screen after reopening
+- [x] Supermarket dark and light mode — checked in a browser 2026-12-03 (`node e2e/supermarket-theme.mjs`): 17 screens + 10 dialogs (payment, scale, held bills, customer, discount, receipt, sale detail, refund, exchange, new product) in both themes; round 2 adds the ID check, bill with deposits, EBT SNAP tender, new price change, shelf labels, Expiring tab and Add stock scan (0 issues), screenshots reviewed, automatic contrast scan 0 issues. Page content now follows the theme for retail-engine businesses (Supermarket, Hardware, Sports, Fruits & veggies share these screens; the other three were not checked one by one). Light mode: muted text on white raised to readable contrast (sidebar section titles, SKUs, empty labels)
+- [x] Reports: product and category sales now subtract returned units from the amount and cost too (a returned item showed "0 sold" at its full price on the dashboard and Reports); backend test added
+- [x] Price changes screen (round 2, 2026-12-03): new batch by scanning or searching items, new price per item or "change all by %", optional effective date, save as draft, Apply & print (prices change on the till at once and the shelf labels print), cancel a draft, reprint labels. Print shelf labels for any items at today's price. Labels: 3 per row with name, price, unit price for weighed items, SNAP/WIC/organic/local/origin/aisle tags and an EAN-13 barcode (unit test). Browser E2E: draft → apply → label text → till charges the new price
+- [x] Stock/low-stock/profitability/daily Z reports — API + tests
+- [x] E2E workflow test (API level, 11 tests)
+- [x] Round 2 (2026-12-03), US grocery and owner requests — browser E2E `node e2e/supermarket-pos.mjs` 31/31, run twice on a fresh database; backend 196 tests (new `tests/e2e/us-grocery.test.js`), frontend 98:
+  - Till: − / + quantity and a visible Remove button on every line, on new bills and on resumed (saved) bills (saved bills change on the server; removing a saved line is a void with reason, manager approval if the cashier lacks the permission)
+  - "Tax" instead of "GST" on every platform for non-Indian businesses (purchase orders, PO print/CSV, suppliers' Tax ID, tax-rate choices); Indian (INR) businesses keep GST/GSTIN. Tax maths unchanged
+  - UPI removed for US businesses (new businesses, and switched off on existing non-INR businesses by migration `20261203120000_us_tenders`; owners can switch it back on in Settings)
+  - EBT SNAP and EBT cash tenders for US Supermarket and Fruits & veggies (manual, card-terminal style). EBT SNAP is capped at the SNAP-eligible items still unpaid, on the till and on the server (`SNAP_LIMIT`)
+  - US product details on the product form (retail, USD): SNAP, WIC, minimum age, container deposit and containers per unit, aisle, country of origin, organic, local. SNAP / 21+ badges on bill lines
+  - ID check at the till for age-restricted items (Don't sell / ID checked, born on or before date shown), once per bill, recorded with the sale
+  - Bottle deposits added automatically with their item and following its quantity; bag fee button; both are untaxed, not stock-tracked items created with US grocery businesses
+  - "You saved" on the receipt; "You save" in the bill totals
+  - Barcode scanning in Inventory (scan anywhere opens that item's stock dialog with the pack quantity), in Add stock, and in PO receiving (each scan counts one; items not on the PO are flagged)
+  - Expiring tab in Inventory (lots with stock left, soonest first, red when expired or within 3 days); expiring batches on the Inventory report
+  - Sales report: items per bill, lines per bill, sales by hour of day (store time zone)
+  - Demo supermarket: US units (lb), SNAP/WIC flags, deposits, a 21+ beer
+- [ ] Next phase (agreed, not built): promotions (BOGO, mix & match, temporary price reductions, member prices), coupons, direct-store-delivery receiving, auto-reorder and shelf-gap audit, picking app and Instacart/DoorDash, live EBT/eWIC through a processor, lanes and items-per-minute
+- Not tested (hardware, out of scope this phase): USB/Bluetooth scanner and scale on a real device, receipt printer and cash drawer through the Bridge
+
+## Stage 6 — Other twelve platforms (basic)
+- [~] Pub & bar, coffee shop, juice center — backend via food engine; UI via Restaurant POS (tabs, counter charge) builds, not browser-tested
+- [~] Hardware, sports, fruits & veggies — backend + tests; UI via Retail POS + resource screens, not browser-tested per type
+- [x] Hotel (rooms, availability, reservations, check-in/out, folios, night audit, housekeeping), liquor wholesaler (licence-gated sales, routes, deliveries with proof, excise worksheet) — backend + E2E tests; UI: hotel front desk (booking, check-in/out, folio) + config screens built, not browser-tested
+- [x] Demo seed verified on a fresh database: catalogues for all 10 non-health platforms, hotel rooms, restaurant/pub tables
+- [x] Dental, skin, general clinic, hospital (Health DB): patients (encrypted insurance), providers, fee schedules, appointments (provider/resource clash), encounters, signed notes + addenda, tooth chart/injectables/labs, consent-gated treatment plans, beds/admissions, invoices + idempotent payments, revenue to Main DB without PHI, PHI access log + break-glass — backend + E2E tests (12); UI: patients, chart (notes/sign/addenda, records, break-glass), schedule, beds, billing, PHI log built, not browser-tested
+- [x] Health demo seed verified on a fresh database
+
+## Frontend verification
+- [x] `npm run build` (code-split per engine), `npm run lint` clean, 15 unit tests (2026-12-03 round 2: frontend 98, backend 196, supermarket-pos 31/31 twice, smoke 13/13, restaurant-billing 9/9, offline-sale 9/9, theme scan 0 issues incl. the new screens; earlier: frontend 94, backend 191 on a fresh database, bridge unchanged; after the Supermarket pass: smoke 13/13, supermarket-pos 20/20 twice, restaurant-billing 9/9, offline-sale 9/9) (API client token/refresh/CSRF, Platform client isolation, navigation per platform/role, payment modal, outbox)
+- [x] Browser E2E in headless Chrome against the production build + API + seeded demo (`npm run e2e`): 13/13 steps, run 3 times in a row (Supermarket sale, Restaurant table → kitchen → KDS → bill, Platform Admin). 2026-12-03: smoke updated for the new Login button, re-run 13/13 on a fresh database
+- [x] Restaurant dark mode + table shapes — checked in a browser 2026-12-03 in dark and light (Tables grid, floor plan, editor, POS, billing, KDS, cash, dashboard). Shape change saved in the editor shows on the Tables grid and floor plan; POS Table View now draws shapes too. Seed tables are square in the database, so they draw square. Round tables saved with a non-square size (made before shapes had their own sizes; these showed as ovals) now always draw as circles on the floor plan and editor, and a round table has one Size field (unit test + browser check)
+- [x] Same 13/13 E2E against the Docker Compose production containers (nginx same-origin proxy, websocket upgrade)
+- [x] Locked structure enforced by ESLint (backend: no cross-feature repository imports, core/platform/shared never import engines; frontend: shared/pages/platform never import engines) — two violations found and refactored
+
+## Stage 7 — Offline & Bridge
+- [x] PWA + Dexie + outbox + status pill — browser E2E 2026-12-03 against the built PWA (`node e2e/offline-sale.mjs`, 9/9): network cut in Chrome, Supermarket sale and Restaurant takeaway queue in IndexedDB, app reloads offline from the service worker and stays signed in (cached profile, no tokens), sale syncs once on reconnect and the takeaway reaches the KDS. Fixed: offline reload signed the cashier out; sync waited up to 30 s; Restaurant takeaway/counter now sells offline; sign-out keeps unsynced sales. Not offline: dine-in table bills (open bills, KOTs and table state live on the server). Needs, in Stage 8 Offline: the Bridge running the food ordering + kitchen modules on a local DB for the paired business, local KOT printing/KDS, an offline bill number range per device, sync of open bills and table state with conflict rules (two devices on one table), and a pull of the server change log on reconnect
+- [x] /sync/v1 push/pull/snapshot + tests (idempotent offline sales, server repricing, per-mutation rejection, device check)
+- [x] Realtime: Socket.IO gateway (same token + tenant checks as REST, business rooms, /platform namespace), outbox-driven, Redis adapter; worker mode relays via Redis pub/sub — tested with socket.io-client; server boot verified with Redis
+- [x] Scheduled jobs (cron.js + registry, advisory lock, jobs_log): subscription state machine + expiry reminders, cleanup, liquor licence alerts, health revenue reconcile — tested
+- [x] Stripe webhook (signature + timestamp check, stored once per event id, invoice.paid renews plan) — tested
+- [x] Device Bridge (Node service + Electron tray): pairing with one-time code, origin allowlist + hashed per-browser key, ESC/POS receipt/kitchen, drawer kick, scale parsing, heartbeat/revoke — 9 tests, lint clean, verified against the real API (pair, print, heartbeat). Not tested with physical hardware; installer unsigned
+
+## Stage 8 — Production
+- [x] Dockerfiles (distroless non-root API, nginx web), docker-compose (postgres, redis, migrate, api, worker, cron, web) — built and run: migrations, release seed, healthchecks, login, browser E2E 13/13
+- [~] render.yaml — written to match compose; not deployed to Render
+- [~] CI workflow (backend, frontend, bridge, E2E on compose) — written, each step run locally; not run on GitHub Actions
+- [x] Docs: README, architecture (corrected), OpenAPI (core flows) + generated endpoint list (389), platforms/modules, security model, health-data compliance notes (no certification claimed), deployment + env, 6 runbooks, 6 ADRs, Bridge README
+- [x] Final verification report (`VERIFICATION_REPORT.md`)
+- [x] ZIP `abacco-all-in-one-production.zip` (git archive; scanned: no node_modules, build output, .env or secrets)

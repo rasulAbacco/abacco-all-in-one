@@ -1,0 +1,70 @@
+/**
+ * Sidebar menu generated from the business's enabled modules and the user's permissions (config-driven:
+ * one app, 14 platforms). `any` = shown if any module is enabled; `perm` = any of these permissions;
+ * `engines` = only for these engines.
+ * `icon` is a key of shared/ui/icons.jsx (react-icons), so this file stays plain data.
+ * Labels can be renamed per platform with typeConfig.labels (e.g. Products → Menu, Customers → Guests).
+ */
+export const NAV = [
+  { section: 'Sell' },
+  { to: '/pos', label: 'POS', icon: 'receipt', any: ['orders'], perm: ['orders.order.create'], posModes: ['retail', 'counter', 'restaurant'] },
+  { to: '/tables', label: 'Tables', icon: 'tables', any: ['tables'], perm: ['food.table.view'] },
+  { to: '/kitchen', label: 'Kitchen display', icon: 'chef', any: ['kds'], perm: ['food.kds.view'] },
+  { to: '/billing', label: 'Billing', icon: 'card', any: ['tables', 'tabs'], perm: ['payments.payment.take'], engines: ['food'] },
+  { to: '/reservations', label: 'Reservations', icon: 'calendarDays', any: ['reservations'], perm: ['food.reservation.manage'] },
+  { to: '/hotel/front-desk', label: 'Front desk', icon: 'bell', any: ['hotelReservations'], perm: ['hotel.frontdesk.checkin', 'hotel.reservation.manage'] },
+  { to: '/hotel/rooms', label: 'Rooms', icon: 'bed', any: ['hotelRooms'], perm: ['hotel.room.manage', 'hotel.frontdesk.checkin', 'hotel.housekeeping.manage'] },
+  { to: '/hotel/housekeeping', label: 'Housekeeping', icon: 'sparkles', any: ['housekeeping'], perm: ['hotel.housekeeping.manage'] },
+  { to: '/health/schedule', label: 'Schedule', icon: 'calendarDays', any: ['appointments'], perm: ['health.appointment.manage'] },
+  { to: '/health/patients', label: 'Patients', icon: 'stethoscope', any: ['patients'], perm: ['health.patient.view'] },
+  { to: '/health/beds', label: 'Beds', icon: 'bed', any: ['admissions'], perm: ['health.record.view'] },
+  { to: '/health/billing', label: 'Patient billing', icon: 'card', any: ['healthBilling'], perm: ['health.billing.manage'] },
+  { to: '/orders', label: 'Sales & returns', icon: 'file', any: ['orders'], perm: ['orders.order.view'] },
+  { to: '/cash', label: 'Cash register', icon: 'cash', any: ['cash'], perm: ['cash.session.open'] },
+  { to: '/liquor/deliveries', label: 'Deliveries', icon: 'truck', any: ['liquorDeliveries'], perm: ['liquor.delivery.manage'] },
+  { to: '/retail/service-jobs', label: 'Service jobs', icon: 'wrench', any: ['serviceJobs'], perm: ['retail.service.manage'] },
+  { to: '/retail/trade-ins', label: 'Trade-ins', icon: 'repeat', any: ['tradeIns'], perm: ['retail.tradein.manage'] },
+  { section: 'Manage' },
+  { to: '/products', label: 'Products', labelKey: 'products', icon: 'package', any: ['catalog'], perm: ['catalog.product.view'], hideFor: ['health'] },
+  { to: '/categories', label: 'Categories', icon: 'folders', any: ['catalog'], perm: ['catalog.category.manage', 'catalog.product.manage'], hideFor: ['health'] },
+  { to: '/inventory', label: 'Inventory', icon: 'chart', any: ['inventory'], perm: ['inventory.stock.view'] },
+  { to: '/suppliers', label: 'Suppliers', icon: 'factory', any: ['purchasing'], perm: ['purchasing.po.view', 'purchasing.supplier.manage'] },
+  { to: '/purchasing', label: 'Purchase orders', icon: 'clipboard', any: ['purchasing'], perm: ['purchasing.po.view'] },
+  { to: '/customers', label: 'Customers', labelKey: 'customers', icon: 'users', any: ['customers'], perm: ['customers.customer.view'], hideFor: ['health'] },
+  { to: '/liquor/licences', label: 'Licences', icon: 'scroll', any: ['liquorLicences'], perm: ['liquor.licence.manage'] },
+  { to: '/liquor/excise', label: 'Excise reports', icon: 'calculator', any: ['exciseReports'], perm: ['liquor.excise.manage'] },
+  { to: '/retail/produce', label: 'Produce', icon: 'produce', any: ['produce'], perm: ['retail.produce.log'] },
+  { to: '/retail/price-changes', label: 'Price changes', icon: 'tag', any: ['priceLabels'], perm: ['retail.label.manage'] },
+  { to: '/food/menus', label: 'Menu & availability', icon: 'book', any: ['catalog'], perm: ['food.menu.manage', 'catalog.availability.toggle'], engines: ['food'] },
+  { to: '/food/recipes', label: 'Recipes & costing', icon: 'notebook', any: ['recipes'], perm: ['food.recipe.manage'] },
+  { to: '/food/waste', label: 'Waste log', icon: 'trash', any: ['waste'], perm: ['food.waste.log', 'reports.inventory.view'] },
+  { to: '/food/safety', label: 'Food safety', icon: 'thermometer', any: ['foodSafety'], perm: ['food.safety.log'] },
+  { to: '/food/delivery', label: 'Delivery channels', icon: 'bike', any: ['delivery'], perm: ['food.delivery.manage', 'reports.sales.view'] },
+  { to: '/food/tips', label: 'Tips', icon: 'coins', any: ['staff'], perm: ['food.tips.manage', 'reports.staff.view'], engines: ['food'] },
+  { to: '/expenses', label: 'Expenses', icon: 'wallet', any: ['expenses'], perm: ['expenses.expense.manage', 'expenses.expense.view'] },
+  { to: '/staff', label: 'Staff & time', icon: 'timer', any: ['staff'], perm: ['staff.time.clock'] },
+  { section: 'Insights' },
+  { to: '/reports', label: 'Reports', icon: 'trending', any: ['reports'], perm: ['reports.sales.view', 'reports.finance.view'] },
+  { to: '/food/reports', label: 'Restaurant reports', icon: 'utensils', any: ['reports'], perm: ['food.reports.view'], engines: ['food'] },
+  { to: '/health/compliance', label: 'PHI access log', icon: 'shield', any: ['healthCompliance'], perm: ['health.phi.audit.view'] },
+  { section: 'Admin' },
+  { to: '/users', label: 'Users & roles', icon: 'key', perm: ['users.user.manage', 'users.user.view'] },
+  { to: '/settings', label: 'Settings', icon: 'settings', perm: ['settings.business.manage', 'tax.rate.manage'] },
+  { to: '/subscription', label: 'Plan & billing', icon: 'card', perm: ['subscription.manage'] },
+  { to: '/food/settings', label: 'Restaurant settings', icon: 'utensils', any: ['orders'], perm: ['food.settings.manage'], engines: ['food'] },
+  { to: '/food/kitchen-setup', label: 'Kitchen setup', icon: 'flame', any: ['kds'], perm: ['food.floor.manage'] },
+];
+
+export function navFor(ent, can) {
+  if (!ent) return [];
+  const mods = new Set(ent.modules || []);
+  const posMode = ent.typeConfig?.posMode;
+  const items = NAV.filter((n) => n.section || ((!n.any || n.any.some((m) => mods.has(m)))
+    && (!n.perm || n.perm.some(can))
+    && (!n.posModes || n.posModes.includes(posMode))
+    && (!n.hideFor || !n.hideFor.includes(ent.engine))
+    && (!n.engines || n.engines.includes(ent.engine))))
+    .map((n) => (n.labelKey && ent.labels?.[n.labelKey] ? { ...n, label: ent.labels[n.labelKey] } : n));
+  // drop empty sections
+  return items.filter((n, i) => !n.section || (items[i + 1] && !items[i + 1].section));
+}

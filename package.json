@@ -1,0 +1,21 @@
+{
+  "name": "abacco-all-in-one",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Abacco All-in-One Billing & Business Management Platform (monorepo: backend, frontend, bridge).",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "install:all": "npm --prefix backend ci && npm --prefix frontend ci && npm --prefix bridge ci --ignore-scripts",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix frontend run dev",
+    "db:setup": "npm --prefix backend run db:setup",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint && npm --prefix bridge run lint",
+    "test": "npm --prefix backend test && npm --prefix frontend test && npm --prefix bridge test",
+    "build": "npm --prefix frontend run build",
+    "e2e": "npm --prefix frontend run e2e",
+    "sync:shared": "node scripts/sync-shared.js",
+    "check:shared": "node scripts/sync-shared.js --check",
+    "docs:routes": "node scripts/list-routes.js",
+    "docker:up": "docker compose up -d --build"
+  }
+}

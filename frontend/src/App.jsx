@@ -4,7 +4,6 @@ import { AuthProvider, useAuth } from './shared/auth/AuthContext.jsx';
 import { NAV, navFor } from './shared/config/navigation.js';
 import { Spinner } from './shared/ui/index.jsx';
 import { AppShell } from './layout/AppShell.jsx';
-import { Login } from './pages/auth/Login.jsx';
 import { Register } from './pages/auth/Register.jsx';
 import { SelectBusiness } from './pages/auth/SelectBusiness.jsx';
 import { Dashboard } from './pages/back-office/Dashboard.jsx';
@@ -24,6 +23,7 @@ import { crmRoutes } from './core/crm/index.js';
 import { reportsRoutes } from './core/reports/index.js';
 import { integrationsRoutes } from './core/integrations/index.js';
 import { usersRoutes } from './core/users/index.js';
+import { marketingRoutes, PublicLayout, SignInPage } from './core/marketing/index.js';
 
 // Engine screens are split into their own chunks: a supermarket till never downloads the clinic code.
 const named = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
@@ -46,7 +46,7 @@ const Settings = named(() => import('./pages/back-office/Settings.jsx'), 'Settin
 const PlatformApp = named(() => import('./platform/PlatformApp.jsx'), 'PlatformApp');
 // Guest self-order screens (kiosk, table QR): own chunk, no staff auth provider.
 const SelfOrderApp = named(() => import('./engines/food/modules/kiosk/SelfOrderApp.jsx'), 'SelfOrderApp');
-const isSelfOrderPath = (p) => p === '/kiosk' || p.startsWith('/order/');
+const isSelfOrderPath = (p) => p === '/kiosk' || p === '/pay-done' || p.startsWith('/order/');
 
 export const PLATFORM_PATH = (import.meta.env.VITE_PLATFORM_PATH || '/abacco-hq').replace(/\/$/, '');
 
@@ -108,13 +108,18 @@ const g = (path, el) => <Route key={path} path={path.slice(1)} element={<Allowed
 export function TenantRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      {/* Public website (no session): Home, About, Platforms, Industries, Features, Help, Pricing, Why choose us. */}
+      <Route element={<PublicLayout />}>
+        {marketingRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}
+      </Route>
+      {/* Sign In: same AuthContext login/MFA/session as before, new design. */}
+      <Route path="/login" element={<SignInPage />} />
       <Route path="/register" element={<Register />} />
       <Route path="/select-business" element={<SelectBusiness />} />
       <Route path="/pos" element={<RequireSession><Allowed path="/pos"><Pos /></Allowed></RequireSession>} />
       {FOOD_FULL.map((r) => <Route key={r.path} path={r.path} element={<RequireSession><Allowed path={r.path}>{r.element}</Allowed></RequireSession>} />)}
-      <Route path="/" element={<RequireSession><AppShell /></RequireSession>}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
+      {/* Signed-in app: pathless layout, so "/" stays the public home page and every app path keeps its URL. */}
+      <Route element={<RequireSession><AppShell /></RequireSession>}>
         <Route path="dashboard" element={<Dashboard />} />
         {CORE_SHELL.map((r) => g(r.path, r.element))}
         {FOOD_SHELL.map((r) => g(r.path, r.element))}

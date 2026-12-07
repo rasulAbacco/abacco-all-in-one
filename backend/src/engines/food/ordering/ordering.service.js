@@ -48,7 +48,7 @@ export const orderingService = {
         itemCount: Math.round(lines.reduce((n, l) => n + Number(l.quantity), 0) * 1000) / 1000,
         unsentCount: lines.filter((l) => !l.sentAt).length,
         // Kiosk / table QR: where it came from, the guest's table tent and whether it is waiting to be paid at the counter.
-        selfOrder: meta?.selfOrder ? { source: meta.selfOrder.source, tent: meta.selfOrder.tent ?? null, payAt: meta.selfOrder.payAt ?? null, device: meta.selfOrder.deviceName ?? null } : null,
+        selfOrder: meta?.selfOrder ? { source: meta.selfOrder.source, tent: meta.selfOrder.tent ?? null, payAt: meta.selfOrder.payAt ?? null, device: meta.selfOrder.deviceName ?? null, upiClaimed: meta.selfOrder.payment?.provider === 'upi' && meta.selfOrder.payment?.status === 'claimed' } : null,
       });
     }
     return { data };

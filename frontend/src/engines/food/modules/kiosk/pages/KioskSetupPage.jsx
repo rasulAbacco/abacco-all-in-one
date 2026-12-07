@@ -97,13 +97,34 @@ const CARD_MODES = [
 ];
 
 /** How kiosk guests pay: card on a Stripe Terminal reader and / or at the counter. */
-function PaymentsCard({ settings, onSaved }) {
+const PHONE_MODES = [
+  ['off', 'Off', ''],
+  ['upi', 'UPI QR (GPay, PhonePe, Paytm…)', 'The kiosk shows a UPI QR with the amount. The guest pays from any UPI app and taps “I’ve paid”; the order shows “UPI paid? Check” on the Table View so staff confirm the money arrived and take the payment as UPI. INR only.'],
+  ['stripe', 'Online checkout QR (Stripe)', 'The kiosk shows a QR to a secure Stripe page: Apple Pay, Google Pay or card on the guest’s phone. Confirmed automatically; the order goes to the kitchen when paid. Uses the Stripe key below.'],
+];
+
+function PaymentsCard({ settings, onSaved, currency }) {
   const [mode, setMode] = useState(settings.cardPayments || 'off');
   const [counter, setCounter] = useState(settings.payAtCounter !== false);
+  const [phone, setPhone] = useState(settings.phonePay || 'off');
+  const [upiId, setUpiId] = useState(settings.upiId || '');
+  const [upiName, setUpiName] = useState(settings.upiName || '');
   const [key, setKey] = useState('');
-  useEffect(() => { setMode(settings.cardPayments || 'off'); setCounter(settings.payAtCounter !== false); }, [settings.cardPayments, settings.payAtCounter]);
+  useEffect(() => {
+    setMode(settings.cardPayments || 'off'); setCounter(settings.payAtCounter !== false);
+    setPhone(settings.phonePay || 'off'); setUpiId(settings.upiId || ''); setUpiName(settings.upiName || '');
+  }, [settings.cardPayments, settings.payAtCounter, settings.phonePay, settings.upiId, settings.upiName]);
+  const devices = useQuery({ queryKey: ['food', 'kiosk', 'devices'], queryFn: kioskApi.devices });
+  const kiosks = (devices.data || []).filter((d) => d.isActive);
+  const noReader = kiosks.filter((d) => !d.settings?.stripeReaderId);
+  const needsKey = mode === 'stripe' || phone === 'stripe';
+  const anyOnline = mode !== 'off' || phone !== 'off';
   const save = useMutation({
-    mutationFn: (extra = {}) => kioskApi.saveSettings({ cardPayments: mode, payAtCounter: mode === 'off' ? true : counter, ...(key.trim() ? { stripeSecretKey: key.trim() } : {}), ...extra }),
+    mutationFn: (extra = {}) => kioskApi.saveSettings({
+      cardPayments: mode, phonePay: phone, payAtCounter: anyOnline ? counter : true,
+      ...(phone === 'upi' || upiId ? { upiId: upiId.trim() || null, upiName: upiName.trim() } : {}),
+      ...(key.trim() ? { stripeSecretKey: key.trim() } : {}), ...extra,
+    }),
     onSuccess: (d) => { setKey(''); onSaved(d); },
   });
   return (
@@ -117,20 +138,39 @@ function PaymentsCard({ settings, onSaved }) {
               <span className="text-sm"><b>{label}</b><span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span></span>
             </label>
           ))}
-          <Toggle label="Also allow “Pay at the counter”" hint="Guests choose card or counter on the kiosk. Off: the kiosk only takes cards (if the reader is down, guests are asked to see staff)." checked={mode === 'off' ? true : counter} onChange={(v) => setCounter(v)} />
+          {mode === 'stripe' && kiosks.length > 0 && noReader.length > 0 && (
+            <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+              <b>No card button yet on {noReader.map((d) => d.name).join(', ')}</b>: add its Stripe reader ID (tmr_…) under In-store kiosks below. To try the screens without a reader, choose Test reader.
+            </p>
+          )}
+          <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">Pay by phone (QR on the kiosk)</p>
+          {PHONE_MODES.map(([m, label, hint]) => (
+            <label key={m} className="flex items-start gap-3 py-2">
+              <input type="radio" name="phonePay" className="mt-1" checked={phone === m} onChange={() => setPhone(m)} />
+              <span className="text-sm"><b>{label}</b>{hint && <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>}</span>
+            </label>
+          ))}
+          {phone === 'upi' && (
+            <div className="ml-7 grid gap-2 sm:grid-cols-2">
+              <Input label="UPI ID" placeholder="yourshop@okhdfcbank" value={upiId} onChange={(e) => setUpiId(e.target.value.replace(/\s/g, '').slice(0, 120))} />
+              <Input label="Name shown in the UPI app" placeholder="Your restaurant" value={upiName} maxLength={50} onChange={(e) => setUpiName(e.target.value)} />
+              {currency && currency !== 'INR' && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">UPI only works in rupees. This business bills in {currency}, so the kiosk will not show the UPI option.</p>}
+            </div>
+          )}
+          <Toggle label="Also allow “Pay at the counter”" hint="Guests choose how to pay on the kiosk. Off: the kiosk only takes card / phone payments (if they fail, guests are asked to see staff)." checked={anyOnline ? counter : true} onChange={(v) => setCounter(v)} />
         </div>
         <div>
-          {mode === 'stripe' && (
+          {needsKey && (
             <>
               <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Stripe key {settings.stripeKeySet ? <Badge tone="green">Saved</Badge> : <Badge tone="amber">Not set</Badge>}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Paste a secret key (sk_…) or, better, a restricted key (rk_…) with Terminal and PaymentIntents write access. It is stored encrypted and never shown again. Use a test key (sk_test_…) to try it with Stripe&apos;s simulated reader.</p>
               <Input className="mt-2" type="password" autoComplete="off" placeholder={settings.stripeKeySet ? '•••••••• (leave empty to keep)' : 'sk_live_… or rk_live_…'} value={key} onChange={(e) => setKey(e.target.value)} />
-              {settings.stripeKeySet && <button type="button" className="mt-2 text-xs text-rose-600 underline" onClick={() => { if (window.confirm('Remove the Stripe key? Kiosks stop taking cards.')) save.mutate({ stripeSecretKey: null, cardPayments: 'off', payAtCounter: true }); }}>Remove key</button>}
-              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Then give each kiosk its reader ID (tmr_…) under <b>In-store kiosks</b> below. Register readers in your Stripe dashboard → Terminal.</p>
+              {settings.stripeKeySet && <button type="button" className="mt-2 text-xs text-rose-600 underline" onClick={() => { if (window.confirm('Remove the Stripe key? Kiosks stop taking Stripe payments.')) save.mutate({ stripeSecretKey: null, cardPayments: mode === 'stripe' ? 'off' : mode, phonePay: phone === 'stripe' ? 'off' : phone, payAtCounter: true }); }}>Remove key</button>}
+              {mode === 'stripe' && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Then give each kiosk its reader ID (tmr_…) under <b>In-store kiosks</b> below. Register readers in your Stripe dashboard → Terminal.</p>}
             </>
           )}
-          {mode === 'test' && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Practice mode: card payments are pretend. Switch to Stripe Terminal before going live.</p>}
-          {mode === 'off' && <p className="text-sm text-slate-500">Orders are paid at the counter. With “after it is paid” timing, the kitchen starts when staff take the payment.</p>}
+          {mode === 'test' && !needsKey && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Practice mode: card payments are pretend. Switch to Stripe Terminal before going live.</p>}
+          {!anyOnline && <p className="text-sm text-slate-500">Orders are paid at the counter. With “after it is paid” timing, the kitchen starts when staff take the payment.</p>}
         </div>
       </div>
       <ErrorText error={save.error} />
@@ -235,7 +275,7 @@ export function KioskSetupPage() {
       <PageHeader title="Kiosk & QR ordering" subtitle="Guests order on an in-store kiosk or from their phone at the table. Orders go to the KDS and appear on the POS Table View." />
       <ErrorText error={settings.error} />
       {settings.data ? <SettingsCard settings={settings.data.kiosk} onSaved={(d) => { qc.setQueryData(['food', 'settings'], d); qc.invalidateQueries({ queryKey: ['food', 'kiosk', 'qr'] }); }} /> : <Spinner />}
-      {settings.data && <PaymentsCard settings={settings.data.kiosk} onSaved={(d) => qc.setQueryData(['food', 'settings'], d)} />}
+      {settings.data && <PaymentsCard settings={settings.data.kiosk} currency={ent?.currency} onSaved={(d) => qc.setQueryData(['food', 'settings'], d)} />}
       <KiosksCard cardMode={settings.data?.kiosk?.cardPayments} />
       <QrCard business={ent?.businessName || ent?.business?.name || ''} enabled={settings.data?.kiosk?.qrEnabled} />
     </div>

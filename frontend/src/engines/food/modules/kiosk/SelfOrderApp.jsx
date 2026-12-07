@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { KioskPage } from './pages/KioskPage.jsx';
 import { TableOrderPage } from './pages/TableOrderPage.jsx';
+import { PayDonePage } from './pages/PayDonePage.jsx';
 import './kiosk.css';
 
 /**
@@ -16,10 +17,11 @@ export function SelfOrderApp() {
       <Routes>
         <Route path="/kiosk" element={<KioskPage />} />
         <Route path="/order/:code" element={<TableOrderPage />} />
+        <Route path="/pay-done" element={<PayDonePage />} />
       </Routes>
     </QueryClientProvider>
   );
 }
 
 /** Paths served by the self-order app instead of the staff app. */
-export const isSelfOrderPath = (pathname) => pathname === '/kiosk' || pathname.startsWith('/order/');
+export const isSelfOrderPath = (pathname) => pathname === '/kiosk' || pathname === '/pay-done' || pathname.startsWith('/order/');

@@ -22,9 +22,10 @@ selfOrderRoutes.get('/menu', publicReadLimiter, h(c.menu));
 selfOrderRoutes.post('/orders', publicOrderLimiter, validate({ body: v.placeOrderBody }), h(c.placeOrder));
 selfOrderRoutes.get('/orders/:orderId', publicReadLimiter, validate({ params: v.orderParams }), h(c.orderStatus));
 // Card at the kiosk: start on the reader, poll (the server asks the provider), cancel / switch to the counter, test tap.
-selfOrderRoutes.post('/orders/:orderId/payment', publicOrderLimiter, validate({ params: v.orderParams }), h(c.startPayment));
+selfOrderRoutes.post('/orders/:orderId/payment', publicOrderLimiter, validate({ params: v.orderParams, body: v.startPaymentBody }), h(c.startPayment));
 selfOrderRoutes.get('/orders/:orderId/payment', publicReadLimiter, validate({ params: v.orderParams }), h(c.paymentStatus));
 selfOrderRoutes.post('/orders/:orderId/payment/cancel', publicOrderLimiter, validate({ params: v.orderParams, body: v.cancelPaymentBody }), h(c.cancelPayment));
+selfOrderRoutes.post('/orders/:orderId/payment/claim', publicOrderLimiter, validate({ params: v.orderParams }), h(c.claimUpi));
 selfOrderRoutes.post('/orders/:orderId/payment/simulate', publicOrderLimiter, validate({ params: v.orderParams }), h(c.simulateTap));
 selfOrderRoutes.post('/table/request', publicOrderLimiter, validate({ body: v.tableRequestBody }), h(c.tableRequest));
 

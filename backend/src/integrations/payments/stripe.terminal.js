@@ -53,6 +53,22 @@ export const stripeTerminal = {
   retrieveIntent: (key, id) => call(key, 'GET', `/v1/payment_intents/${encodeURIComponent(id)}?expand[]=latest_charge`),
   cancelReaderAction: (key, readerId) => call(key, 'POST', `/v1/terminal/readers/${encodeURIComponent(readerId)}/cancel_action`, { form: {} }),
   cancelIntent: (key, id) => call(key, 'POST', `/v1/payment_intents/${encodeURIComponent(id)}/cancel`, { form: {} }),
+  /**
+   * Pay on the guest's phone: a hosted Stripe Checkout page (cards, Apple Pay, Google Pay) for the order balance. The
+   * kiosk shows its URL as a QR code; the server polls the session, so no webhook is needed. Expires after 30 minutes.
+   */
+  createCheckout: (key, { amountCents, currency, orderId, businessId, orderNumber, label, successUrl, idempotencyKey }) => call(key, 'POST', '/v1/checkout/sessions', {
+    idempotencyKey,
+    form: {
+      mode: 'payment', success_url: successUrl, expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
+      'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': currency.toLowerCase(), 'line_items[0][price_data][unit_amount]': String(amountCents),
+      'line_items[0][price_data][product_data][name]': label,
+      'metadata[orderId]': orderId, 'metadata[businessId]': businessId, 'metadata[source]': 'abacco-kiosk-qr',
+      'payment_intent_data[metadata][orderId]': orderId, 'payment_intent_data[description]': `Order ${orderNumber}`,
+    },
+  }),
+  retrieveCheckout: (key, id) => call(key, 'GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`),
+  expireCheckout: (key, id) => call(key, 'POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, { form: {} }),
   /** Test mode only: a simulated reader "taps" a test card (lets you try the whole flow without hardware). */
   simulateTap: (key, readerId) => call(key, 'POST', `/v1/test_helpers/terminal/readers/${encodeURIComponent(readerId)}/present_payment_method`, { form: {} }),
 };

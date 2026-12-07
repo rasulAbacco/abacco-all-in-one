@@ -139,3 +139,9 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 - [x] Docs: README, architecture (corrected), OpenAPI (core flows) + generated endpoint list (389), platforms/modules, security model, health-data compliance notes (no certification claimed), deployment + env, 6 runbooks, 6 ADRs, Bridge README
 - [x] Final verification report (`VERIFICATION_REPORT.md`)
 - [x] ZIP `abacco-all-in-one-production.zip` (git archive; scanned: no node_modules, build output, .env or secrets)
+
+## Public marketing website (2026-12-07)
+- [x] Public site inside the same app: Home, About, Platforms, Industries, Features, Help, Pricing, Why choose us, Sign In (`frontend/src/core/marketing`, `frontend/src/layouts/PublicLayout.jsx`; docs/modules/marketing-site.md). `/` is now the public home page; the app shell is a pathless layout so every app URL is unchanged; PWA start_url `/dashboard`
+- [x] Sign In reuses AuthContext (same login, MFA, refresh cookie, entitlements); returns to the page the user was sent from, else /dashboard; signed-in visitors to /login go straight to the app
+- [x] Platform status from config (Live: Restaurant, Supermarket; In development: 6; Coming soon: 6); pricing from new public `GET /api/v1/public/plans` (visitor-safe fields) with seeded fallback (`shared/config/plans.js`, synced)
+- [x] Verified: frontend 113 tests, backend 267 tests (new `public-plans.test.js`), lint clean, build; browser 37/37 (all 8 pages light + dark, theme toggle, mobile 390 px menu and no overflow, protected routes redirect to sign in, login + business pick, reload keeps the session, /login when signed in, 7 app routes), `smoke.mjs` 13/13

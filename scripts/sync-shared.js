@@ -12,6 +12,8 @@ const pairs = [
   ['backend/src/shared/utils/barcode.js', 'frontend/src/shared/utils/barcode.js'],
   ['backend/src/shared/config/businessTypes.js', 'frontend/src/shared/config/businessTypes.js'],
   ['backend/src/shared/config/modules.js', 'frontend/src/shared/config/modules.js'],
+  // Seeded plan prices: the marketing pricing page's fallback when the public plan list cannot be loaded.
+  ['backend/src/shared/config/plans.js', 'frontend/src/shared/config/plans.js'],
 ];
 // --check: fail (CI) instead of copying when a frontend copy differs from the backend source.
 if (process.argv.includes('--check')) {

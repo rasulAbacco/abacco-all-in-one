@@ -16,7 +16,7 @@ export const placeOrderBody = z.object({
   // Table tent / pager number the guest picked up (kiosk dine-in), shown on the order card and kitchen ticket.
   tent: z.string().trim().max(10).optional(),
   // Kiosk: 'card' on the reader next to the kiosk, or 'counter'. Table QR ignores it (paid at the table).
-  payment: z.enum(['card', 'counter']).optional(),
+  payment: z.enum(['card', 'phone', 'counter']).optional(),
   lines: z.array(selfOrderLine).min(1).max(40),
 }).strict();
 
@@ -24,3 +24,6 @@ export const orderParams = z.object({ orderId: uuid });
 export const tableRequestBody = z.object({ kind: z.enum(['waiter', 'bill']) }).strict();
 export const qrQuery = z.object({ origin: z.string().url().max(200).optional() });
 export const cancelPaymentBody = z.object({ payAtCounter: z.boolean().default(false) }).strict();
+
+/** Start paying: card on the reader (default) or a QR for the guest's phone. */
+export const startPaymentBody = z.object({ method: z.enum(['card', 'phone']).default('card') }).strict().default({ method: 'card' });

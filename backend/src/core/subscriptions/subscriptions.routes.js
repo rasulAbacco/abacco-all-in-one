@@ -15,3 +15,7 @@ subscriptionsRoutes.get('/plans', h(c.plans));
 subscriptionsRoutes.get('/options', authorize(P.manage), h(c.options));
 subscriptionsRoutes.post('/checkout', authorize(P.manage), idempotency(), validate({ body: v.checkoutBody }), h(c.checkout));
 subscriptionsRoutes.post('/checkout/confirm', authorize(P.manage), validate({ body: v.confirmBody }), h(c.confirm));
+
+/** Public (no sign-in): the marketing site's pricing page. Read-only, public plans only. */
+export const publicSubscriptionRoutes = Router();
+publicSubscriptionRoutes.get('/plans', h(c.publicPlans));

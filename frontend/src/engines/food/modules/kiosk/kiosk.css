@@ -121,3 +121,8 @@
 @keyframes ko-xfade { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .ko-kenburns { animation: ko-kenburns 9s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .ko-xfade, .ko-kenburns { animation: none !important; } }
+
+/* QR payment: a light bar sweeping over the code */
+.ko-scanline { animation: ko-scan 2.6s ease-in-out infinite; }
+@keyframes ko-scan { 0%, 100% { transform: translateY(0); opacity: 0.2; } 50% { transform: translateY(17.5rem); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ko-scanline { animation: none !important; display: none; } }

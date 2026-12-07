@@ -14,6 +14,7 @@ describe('shared code parity with the backend', () => {
     expect(read('barcode.js')).toBe(read('../../../../backend/src/shared/utils/barcode.js'));
     expect(read('../config/businessTypes.js')).toBe(read('../../../../backend/src/shared/config/businessTypes.js'));
     expect(read('../config/modules.js')).toBe(read('../../../../backend/src/shared/config/modules.js'));
+    expect(read('../config/plans.js')).toBe(read('../../../../backend/src/shared/config/plans.js'));
   });
   it('computes the same bill the server will', () => {
     const bill = computeBill({ lines: [{ quantity: 3, unitPriceCents: 400, taxRates: [{ code: 'ST', rate: 5 }] }, { quantity: 2.3, unitPriceCents: 150, taxRates: [{ code: 'ST', rate: 5 }] }, { quantity: 1, unitPriceCents: 300, taxRates: [{ code: 'ST', rate: 5 }] }] });

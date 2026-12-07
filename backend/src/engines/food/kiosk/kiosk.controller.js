@@ -9,9 +9,10 @@ export const kioskController = {
     res.status(out.replay ? 200 : 201).json({ data: out.data });
   },
   orderStatus: async (req, res) => res.json(await s.orderStatus(req.ctx, req.params.orderId, req.get('x-order-token'))),
-  startPayment: async (req, res) => res.json(await s.startPayment(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'))),
+  startPayment: async (req, res) => res.json(await s.startPayment(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'), req.valid.body)),
   paymentStatus: async (req, res) => res.json(await s.paymentStatus(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'))),
   cancelPayment: async (req, res) => res.json(await s.cancelPayment(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'), req.valid.body)),
+  claimUpi: async (req, res) => res.json(await s.claimUpi(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'))),
   simulateTap: async (req, res) => res.json(await s.simulateTap(req.ctx, req.publicClient, req.params.orderId, req.get('x-order-token'))),
   tableRequest: async (req, res) => res.json(await s.tableRequest(req.ctx, req.publicClient, req.valid.body)),
   qrCodes: async (req, res) => res.json(await s.qrCodes(req.ctx, req.valid.query)),

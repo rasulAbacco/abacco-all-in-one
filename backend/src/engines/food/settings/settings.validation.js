@@ -21,6 +21,9 @@ export const foodSettingsBody = z.object({
     kitchenTiming: z.enum(['on_order', 'after_payment']), qrSendToKitchen: z.boolean(), askName: z.boolean(),
     featuredProductIds: z.array(z.string().uuid()).max(24), idleSeconds: z.number().int().min(30).max(600),
     cardPayments: z.enum(['off', 'stripe', 'test']), payAtCounter: z.boolean(),
+    phonePay: z.enum(['off', 'stripe', 'upi']),
+    upiId: z.string().trim().regex(/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/, 'Use a UPI ID like shopname@okhdfcbank').nullable(),
+    upiName: z.string().trim().max(50),
     // Write-only: the business's Stripe secret / restricted key for Terminal (null removes it).
     stripeSecretKey: z.string().trim().regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,200}$/, 'Paste a Stripe secret key (sk_…) or restricted key (rk_…)').nullable(),
   }).partial().strict().optional(),

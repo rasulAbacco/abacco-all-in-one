@@ -63,3 +63,16 @@ trial and Food Premium plans). Combos are catalogue products of kind BUNDLE ("co
 Animated attract screen built from the menu (photo columns, floating "today's pick", deals ticker; emoji + gradient
 tiles for items without photos), dark glass type picker, card reader animation, confetti on the order number. Motion
 lives in `frontend/src/engines/food/modules/kiosk/kiosk.css` and is switched off for `prefers-reduced-motion`.
+
+## Pay by phone (QR on the kiosk)
+
+- Setting `phonePay`: `off | upi | stripe` (+ `upiId`, `upiName` for UPI). Session `payment.options` gains `phone`,
+  `payment.phoneMode` says which. `POST /self-order/orders` takes `payment: 'phone'`.
+- `POST /orders/:id/payment` `{ method: 'phone' }` returns `qrSvg` (server-made QR):
+  - `stripe`: a Stripe Checkout page for the balance (cards, Apple Pay, Google Pay), idempotency key per attempt,
+    expires after ~30 min, success page `/pay-done`. The kiosk polls `GET /orders/:id/payment`; the server reads the
+    session from Stripe and records the payment (provider `kiosk`, reference = PaymentIntent) once; the kitchen fires.
+  - `upi` (INR only): `upi://pay?pa=…&am=…&tn=Order N&tr=…`. No gateway, so no automatic confirmation: the guest taps
+    "I've paid" (`POST /orders/:id/payment/claim`), the order moves to the counter with `selfOrder.upiClaimed` and a
+    "UPI paid? Check" badge on the Table View; staff check their UPI app and take the payment as UPI on the POS.
+- Cancel (`/payment/cancel`) expires an open Stripe page after checking it was not paid at the last moment.

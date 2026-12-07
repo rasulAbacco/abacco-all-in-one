@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'auto',
-        manifest: { name: 'Abacco', short_name: 'Abacco', theme_color: '#0F172A', background_color: '#FFFFFF', display: 'standalone', start_url: '/', icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }] },
+        manifest: { name: 'Abacco', short_name: 'Abacco', theme_color: '#0F172A', background_color: '#FFFFFF', display: 'standalone', start_url: '/dashboard', icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }] },
         workbox: {
           // App shell only. API responses are never cached by the service worker (offline data lives in IndexedDB).
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],

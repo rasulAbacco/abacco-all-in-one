@@ -92,10 +92,22 @@ export function kioskCardMode(settings, device) {
   return null;
 }
 
-export function kioskPaymentOptions(settings, device) {
+/**
+ * Pay on the phone by scanning a QR on the kiosk. 'stripe': Stripe Checkout with the business's key (confirmed
+ * automatically). 'upi': a UPI payment QR for the business's UPI ID (INR only; staff confirm it at the counter).
+ */
+export function kioskPhoneMode(settings, currency) {
+  const mode = settings.phonePay || 'off';
+  if (mode === 'stripe') return settings.stripeKeyEnc ? 'stripe' : null;
+  if (mode === 'upi') return settings.upiId && String(currency).toUpperCase() === 'INR' ? 'upi' : null;
+  return null;
+}
+
+export function kioskPaymentOptions(settings, device, currency) {
   const card = kioskCardMode(settings, device);
-  const options = [...(card ? ['card'] : []), ...(settings.payAtCounter !== false || !card ? ['counter'] : [])];
-  return { options, cardMode: card };
+  const phone = kioskPhoneMode(settings, currency);
+  const options = [...(card ? ['card'] : []), ...(phone ? ['phone'] : []), ...(settings.payAtCounter !== false || (!card && !phone) ? ['counter'] : [])];
+  return { options, cardMode: card, phoneMode: phone };
 }
 
 function orderSummary(o, stage) {
@@ -147,17 +159,18 @@ async function placeTableRound(ctx, client, settings, { clientId, lines, custome
   });
 }
 
-/** A kiosk order this kiosk may pay for (token, same device, unpaid, card available). */
-async function kioskOrderForPayment(ctx, client, orderId, token, { allowPaid = false } = {}) {
-  if (client.mode !== 'kiosk') throw new ForbiddenError('Card payment is only on the kiosk.', 'KIOSK_ONLY');
+/** A kiosk order this kiosk may pay for (token, same device, unpaid, the payment method available). */
+async function kioskOrderForPayment(ctx, client, orderId, token, { allowPaid = false, method = 'card', requireMode = true } = {}) {
+  if (client.mode !== 'kiosk') throw new ForbiddenError('Paying here is only on the kiosk.', 'KIOSK_ONLY');
   verifyOrderToken(token, { orderId, businessId: ctx.businessId });
   const settings = await kioskSettings(ctx);
   const order = await withTenant(ctx, (tx) => orderRecords.get(tx, ctx, orderId));
   if (!order || order.channel !== 'kiosk' || order.meta?.selfOrder?.deviceId !== client.device.id) throw new NotFoundError('Order');
   if (order.status === 'PAID' && allowPaid) return { order, settings, mode: null };
   if (!PAYABLE.includes(order.status)) throw new BusinessRuleError('This order cannot be paid here. Please ask a member of staff.', 'ORDER_LOCKED');
-  const mode = kioskCardMode(settings, client.device);
-  if (!mode) throw new BusinessRuleError('Card payment is not available on this kiosk right now. Please pay at the counter.', 'PAYMENT_OPTION_OFF');
+  if (!requireMode) return { order, settings, mode: null };
+  const mode = method === 'phone' ? kioskPhoneMode(settings, ctx.currency) : kioskCardMode(settings, client.device);
+  if (!mode) throw new BusinessRuleError(method === 'phone' ? 'Paying by phone is not available right now. Please pay at the counter.' : 'Card payment is not available on this kiosk right now. Please pay at the counter.', 'PAYMENT_OPTION_OFF');
   return { order, settings, mode };
 }
 
@@ -206,7 +219,7 @@ export const kioskService = {
         orderTypes: client.mode === 'qr' ? ['DINE_IN'] : s.orderTypes,
         askName: s.askName, idleSeconds: s.idleSeconds,
         // Card on the kiosk needs an integrated card reader (Stripe Terminal); until then guests pay at the counter.
-        payment: client.mode === 'qr' ? { options: ['table'] } : kioskPaymentOptions(s, client.device),
+        payment: client.mode === 'qr' ? { options: ['table'] } : kioskPaymentOptions(s, client.device, ctx.currency),
         kitchenTiming: client.mode === 'qr' ? (s.qrSendToKitchen ? 'on_order' : 'staff') : s.kitchenTiming,
         pricing: { pricesIncludeTax: !!ctx.settings?.pricesIncludeTax, serviceChargeRate: Number(ctx.settings?.serviceChargeRate || 0), roundingIncrementCents: ctx.settings?.roundingIncrementCents ?? 1 },
         ...(renew ? { renewedDeviceToken: signDeviceToken(client.device) } : {}),
@@ -233,10 +246,13 @@ export const kioskService = {
     } else {
       const orderType = body.orderType || settings.orderTypes[0];
       if (!settings.orderTypes.includes(orderType)) throw new BusinessRuleError('That order type is not available here.', 'ORDER_TYPE_DISABLED');
-      const { options } = kioskPaymentOptions(settings, client.device);
-      const payAt = body.payment === 'card' ? 'kiosk' : 'counter';
-      if (!options.includes(body.payment === 'card' ? 'card' : 'counter')) throw new BusinessRuleError(body.payment === 'card' ? 'Card payment is not available on this kiosk right now. Please pay at the counter.' : 'Please pay by card on this kiosk.', 'PAYMENT_OPTION_OFF');
-      // Card orders go to the kitchen once the card is approved; counter orders follow the kitchen-timing setting.
+      const { options } = kioskPaymentOptions(settings, client.device, ctx.currency);
+      const method = body.payment || 'counter';
+      const payAt = method === 'counter' ? 'counter' : 'kiosk';
+      if (!options.includes(method)) {
+        throw new BusinessRuleError(method === 'counter' ? 'Please pay on this kiosk.' : `${method === 'card' ? 'Card payment' : 'Paying by phone'} is not available on this kiosk right now. Please pay at the counter.`, 'PAYMENT_OPTION_OFF');
+      }
+      // Card / phone orders go to the kitchen once paid; counter orders follow the kitchen-timing setting.
       const fireNow = payAt === 'counter' && settings.kitchenTiming === 'on_order';
       result = await withTenant(ctx, (tx) => createOrderTx(tx, ctx, {
         clientId, orderType, channel: 'kiosk', customerName, notes: body.notes, lines, extraChargesCents: 0, sendToKitchen: fireNow,
@@ -259,31 +275,72 @@ export const kioskService = {
     });
   },
 
-  /** Starts a card payment for a kiosk order: the reader next to the kiosk shows the amount and waits for a card. */
-  startPayment: async (ctx, client, orderId, token) => {
-    const { order, settings, mode } = await kioskOrderForPayment(ctx, client, orderId, token);
+  /**
+   * Starts paying a kiosk order. method 'card': the reader next to the kiosk shows the amount and waits for a card.
+   * method 'phone': returns a QR code (Stripe Checkout page, or a UPI payment request) for the guest's phone.
+   */
+  startPayment: async (ctx, client, orderId, token, { method = 'card' } = {}) => {
+    const { order, settings, mode } = await kioskOrderForPayment(ctx, client, orderId, token, { method });
     const due = Number(order.totalCents) - Number(order.paidCents);
     const attempt = (order.meta?.selfOrder?.payment?.attempt || 0) + 1;
+    const startedAt = new Date().toISOString();
+    const number = displayNumber(order.number);
+    if (method === 'phone') {
+      let payment;
+      let target;
+      if (mode === 'stripe') {
+        const key = decrypt(settings.stripeKeyEnc);
+        const session = await stripeTerminal.createCheckout(key, {
+          amountCents: due, currency: order.currency, orderId: order.id, businessId: ctx.businessId, orderNumber: order.number,
+          label: `${ctx.businessName || 'Your order'} · Order ${number}`, successUrl: `${env.APP_URL.replace(/\/$/, '')}/pay-done?n=${encodeURIComponent(number)}`,
+          idempotencyKey: `abacco-kioskqr-${order.id}-${attempt}`,
+        });
+        target = session.url;
+        payment = { provider: 'stripe_checkout', sessionId: session.id, amountCents: due, attempt, status: 'waiting', startedAt };
+        await savePayment(ctx, order.id, payment);
+        return { data: { status: 'waiting', method, provider: 'stripe', amountCents: due, qrSvg: await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), testMode: stripeTerminal.isTestKey(key) } };
+      }
+      // UPI: the guest's UPI app reads payee, amount and order reference from the QR. No gateway, so staff confirm it.
+      const params = new URLSearchParams({ pa: settings.upiId, pn: settings.upiName || ctx.businessName || 'Restaurant', am: (due / 100).toFixed(2), cu: 'INR', tn: `Order ${number}`, tr: String(order.number) });
+      target = `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+      payment = { provider: 'upi', amountCents: due, attempt, status: 'waiting', startedAt };
+      await savePayment(ctx, order.id, payment);
+      return { data: { status: 'waiting', method, provider: 'upi', amountCents: due, upiId: settings.upiId, payee: settings.upiName || ctx.businessName || '', qrSvg: await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), testMode: false } };
+    }
     let payment;
     if (mode === 'stripe') {
       const key = decrypt(settings.stripeKeyEnc);
       const readerId = client.device.settings.stripeReaderId;
       const intent = await stripeTerminal.createIntent(key, { amountCents: due, currency: order.currency, orderId: order.id, businessId: ctx.businessId, orderNumber: order.number, idempotencyKey: `abacco-kiosk-${order.id}-${attempt}` });
       await stripeTerminal.processOnReader(key, readerId, intent.id);
-      payment = { provider: 'stripe', intentId: intent.id, readerId, amountCents: due, attempt, status: 'waiting', startedAt: new Date().toISOString() };
+      payment = { provider: 'stripe', intentId: intent.id, readerId, amountCents: due, attempt, status: 'waiting', startedAt };
     } else {
-      payment = { provider: 'test', intentId: `test_${randomUUID()}`, amountCents: due, attempt, status: 'waiting', startedAt: new Date().toISOString() };
+      payment = { provider: 'test', intentId: `test_${randomUUID()}`, amountCents: due, attempt, status: 'waiting', startedAt };
     }
     await savePayment(ctx, order.id, payment);
-    return { data: { status: 'waiting', amountCents: due, provider: payment.provider, testMode: mode === 'test' || stripeTerminal.isTestKey(mode === 'stripe' ? decrypt(settings.stripeKeyEnc) : '') } };
+    return { data: { status: 'waiting', method, amountCents: due, provider: payment.provider, testMode: mode === 'test' || stripeTerminal.isTestKey(mode === 'stripe' ? decrypt(settings.stripeKeyEnc) : '') } };
   },
 
   /** Polled by the kiosk: asks the provider (never the kiosk) whether the card was approved, and records the payment. */
   paymentStatus: async (ctx, client, orderId, token) => {
-    const { order, settings } = await kioskOrderForPayment(ctx, client, orderId, token, { allowPaid: true });
+    const { order, settings } = await kioskOrderForPayment(ctx, client, orderId, token, { allowPaid: true, requireMode: false });
     if (order.status === 'PAID') return { data: await paidView(ctx, order.id) };
     const p = order.meta?.selfOrder?.payment;
     if (!p) return { data: { status: 'none' } };
+    if (p.provider === 'stripe_checkout' && p.status === 'waiting') {
+      const session = await stripeTerminal.retrieveCheckout(decrypt(settings.stripeKeyEnc), p.sessionId);
+      if (session.payment_status === 'paid') {
+        if (session.metadata?.orderId !== order.id || session.currency !== String(order.currency).toLowerCase()) throw new IntegrationError('This payment does not match the order. Please ask a member of staff.');
+        await recordKioskCard(ctx, order.id, { amountCents: Number(session.amount_total), reference: session.payment_intent || session.id, cardLast4: null });
+        return { data: await paidView(ctx, order.id) };
+      }
+      if (session.status === 'expired') {
+        const message = 'The QR code expired. Try again or pay at the counter.';
+        await savePayment(ctx, order.id, { ...p, status: 'declined', message });
+        return { data: { status: 'declined', message } };
+      }
+      return { data: { status: 'waiting' } };
+    }
     if (p.provider !== 'stripe' || p.status !== 'waiting') return { data: { status: p.status, message: p.message || null } };
     const intent = await stripeTerminal.retrieveIntent(decrypt(settings.stripeKeyEnc), p.intentId);
     if (intent.status === 'succeeded') {
@@ -303,9 +360,16 @@ export const kioskService = {
 
   /** Guest pressed "cancel" (or chose to pay at the counter instead): stop the reader and leave the order unpaid. */
   cancelPayment: async (ctx, client, orderId, token, { payAtCounter = false } = {}) => {
-    const { order, settings } = await kioskOrderForPayment(ctx, client, orderId, token, { allowPaid: true });
+    const { order, settings } = await kioskOrderForPayment(ctx, client, orderId, token, { allowPaid: true, requireMode: false });
     if (order.status === 'PAID') return { data: await paidView(ctx, order.id) };
     const p = order.meta?.selfOrder?.payment;
+    if (p?.provider === 'stripe_checkout' && p.status === 'waiting') {
+      const key = decrypt(settings.stripeKeyEnc);
+      // The guest may have paid on the phone at the last moment: check before expiring the page.
+      const session = await stripeTerminal.retrieveCheckout(key, p.sessionId);
+      if (session.payment_status === 'paid') return kioskService.paymentStatus(ctx, client, orderId, token);
+      if (session.status === 'open') await stripeTerminal.expireCheckout(key, p.sessionId).catch(() => {});
+    }
     if (p?.provider === 'stripe' && p.status === 'waiting') {
       const key = decrypt(settings.stripeKeyEnc);
       await stripeTerminal.cancelReaderAction(key, p.readerId).catch(() => {});
@@ -314,7 +378,7 @@ export const kioskService = {
       if (intent.status === 'succeeded') return kioskService.paymentStatus(ctx, client, orderId, token);
       await stripeTerminal.cancelIntent(key, p.intentId).catch(() => {});
     }
-    if (payAtCounter && kioskPaymentOptions(settings, client.device).options.includes('counter')) {
+    if (payAtCounter && kioskPaymentOptions(settings, client.device, ctx.currency).options.includes('counter')) {
       await withTenant(ctx, async (tx) => {
         const o = await orderRecords.getForUpdate(tx, ctx, order.id);
         const so = o.meta?.selfOrder || {};
@@ -331,17 +395,44 @@ export const kioskService = {
    * with the built-in test reader it records the payment directly.
    */
   simulateTap: async (ctx, client, orderId, token) => {
-    const { order, settings, mode } = await kioskOrderForPayment(ctx, client, orderId, token);
+    const { order, settings } = await kioskOrderForPayment(ctx, client, orderId, token, { requireMode: false });
+    const mode = kioskCardMode(settings, client.device);
     const p = order.meta?.selfOrder?.payment;
     if (!p || p.status !== 'waiting') throw new BusinessRuleError('Start the card payment first.', 'NO_PAYMENT');
+    if (p.provider === 'stripe_checkout') {
+      // A Stripe test key, outside production: pretend the phone paid (a real test payment needs Stripe's test card).
+      if (env.isProd || !stripeTerminal.isTestKey(decrypt(settings.stripeKeyEnc))) throw new ForbiddenError('Simulated payments only work with a Stripe test key.', 'TEST_ONLY');
+      await recordKioskCard(ctx, order.id, { amountCents: p.amountCents, reference: p.sessionId, cardLast4: null });
+      return { data: await paidView(ctx, order.id) };
+    }
+    if (p.provider === 'upi') throw new BusinessRuleError('UPI payments are confirmed by staff at the counter.', 'NOT_SIMULATED');
     if (mode === 'stripe') {
       const key = decrypt(settings.stripeKeyEnc);
       if (!stripeTerminal.isTestKey(key)) throw new ForbiddenError('Simulated cards only work with a Stripe test key.', 'TEST_ONLY');
       await stripeTerminal.simulateTap(key, p.readerId);
       return kioskService.paymentStatus(ctx, client, orderId, token);
     }
+    if (!mode) throw new BusinessRuleError('Card payment is not available on this kiosk right now.', 'PAYMENT_OPTION_OFF');
     await recordKioskCard(ctx, order.id, { amountCents: p.amountCents, reference: p.intentId, cardLast4: '4242' });
     return { data: await paidView(ctx, order.id) };
+  },
+
+  /**
+   * UPI (no gateway): the guest says they paid in their UPI app. The order moves to "pay at the counter" with a
+   * "UPI · check payment" flag; staff confirm the money arrived and take the payment on the POS (which fires the kitchen).
+   */
+  claimUpi: async (ctx, client, orderId, token) => {
+    const { order } = await kioskOrderForPayment(ctx, client, orderId, token, { requireMode: false });
+    const p = order.meta?.selfOrder?.payment;
+    if (p?.provider !== 'upi' || !['waiting', 'claimed'].includes(p.status)) throw new BusinessRuleError('Start the UPI payment first.', 'NO_PAYMENT');
+    const o = await withTenant(ctx, async (tx) => {
+      const fresh = await orderRecords.getForUpdate(tx, ctx, order.id);
+      const so = fresh.meta?.selfOrder || {};
+      await orderRecords.update(tx, ctx, fresh.id, { meta: { ...fresh.meta, selfOrder: { ...so, payAt: 'counter', payment: { ...so.payment, status: 'claimed', claimedAt: new Date().toISOString() } } } });
+      await emitEvent(tx, ctx, 'order.updated', { orderId: fresh.id, channel: 'kiosk' });
+      return repo.order(tx, ctx, fresh.id);
+    });
+    return { data: orderSummary(o, null) };
   },
 
   /** Table QR: call a waiter or ask for the bill (a realtime alert on the POS Table View). */

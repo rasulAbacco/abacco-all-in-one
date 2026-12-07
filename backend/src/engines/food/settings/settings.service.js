@@ -32,6 +32,9 @@ export const FOOD_SETTINGS_DEFAULTS = Object.freeze({
     // Card at the kiosk: 'off' (pay at the counter only), 'stripe' (Stripe Terminal reader per kiosk) or 'test'
     // (simulated reader, never in production). The Stripe key is stored encrypted and never sent back.
     cardPayments: 'off', payAtCounter: true, stripeKeyEnc: null,
+    // Pay on the guest's phone by scanning a QR on the kiosk: 'off', 'stripe' (Stripe Checkout with the same key;
+    // cards, Apple Pay, Google Pay; confirmed automatically) or 'upi' (UPI apps, INR only; staff confirm at the counter).
+    phonePay: 'off', upiId: null, upiName: '',
   },
 });
 
@@ -85,7 +88,9 @@ export const foodSettingsService = {
       next.kiosk = { ...(before.kiosk || {}), ...kiosk, qrVersion: before.kiosk?.qrVersion ?? FOOD_SETTINGS_DEFAULTS.kiosk.qrVersion };
       if (stripeSecretKey !== undefined) next.kiosk.stripeKeyEnc = stripeSecretKey ? encrypt(stripeSecretKey) : null;
       if (next.kiosk.cardPayments === 'stripe' && !next.kiosk.stripeKeyEnc) throw new BusinessRuleError('Add the Stripe secret key to take cards on the kiosk.', 'STRIPE_KEY_REQUIRED');
-      if (next.kiosk.payAtCounter === false && (next.kiosk.cardPayments || 'off') === 'off') throw new BusinessRuleError('Keep at least one way to pay: pay at the counter or card at the kiosk.', 'NO_PAYMENT_OPTION');
+      if (next.kiosk.phonePay === 'stripe' && !next.kiosk.stripeKeyEnc) throw new BusinessRuleError('Add the Stripe secret key to take phone payments by QR.', 'STRIPE_KEY_REQUIRED');
+      if (next.kiosk.phonePay === 'upi' && !next.kiosk.upiId) throw new BusinessRuleError('Add your UPI ID (like shopname@okbank) to show a UPI QR.', 'UPI_ID_REQUIRED');
+      if (next.kiosk.payAtCounter === false && (next.kiosk.cardPayments || 'off') === 'off' && (next.kiosk.phonePay || 'off') === 'off') throw new BusinessRuleError('Keep at least one way to pay: at the counter, card at the kiosk or QR on the phone.', 'NO_PAYMENT_OPTION');
     }
     await repo.upsert(tx, ctx, next);
     const redact = (d) => (d?.kiosk?.stripeKeyEnc ? { ...d, kiosk: { ...d.kiosk, stripeKeyEnc: '[set]' } } : d);

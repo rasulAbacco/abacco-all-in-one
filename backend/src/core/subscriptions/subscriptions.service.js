@@ -11,4 +11,12 @@ export const subscriptionsService = {
     return { data: { ...sub, planState: computePlanState(sub), limits: computeLimits(sub.plan, sub), events, invoices } };
   },
   plans: async () => ({ data: await repo.publicPlans(mainDb) }),
+  /** Marketing-site price list: public plans only, and only the fields a visitor needs (no ids, Stripe refs or internal flags). */
+  async publicCatalog() {
+    const plans = await repo.publicPlans(mainDb);
+    return { data: plans.map(toPublicPlan) };
+  },
 };
+
+const PUBLIC_PLAN_FIELDS = ['key', 'name', 'engines', 'businessTypes', 'monthlyPriceCents', 'yearlyPriceCents', 'currency', 'trialDays', 'isTrial', 'modules', 'maxUsers', 'maxBranches', 'maxDevices', 'sortOrder'];
+export const toPublicPlan = (plan) => Object.fromEntries(PUBLIC_PLAN_FIELDS.filter((f) => plan[f] !== undefined).map((f) => [f, plan[f]]));

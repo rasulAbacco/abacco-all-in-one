@@ -35,7 +35,8 @@ export const selfOrderApi = {
   tableRequest: (c, kind) => call(c, 'POST', '/table/request', { body: { kind } }),
   // Card on the kiosk (Stripe Terminal reader next to the screen). The kiosk never sees card data: it only asks the
   // server whether the reader approved the payment.
-  startPayment: (c, id, statusToken) => call(c, 'POST', `/orders/${id}/payment`, { headers: { 'X-Order-Token': statusToken } }),
+  startPayment: (c, id, statusToken, method = 'card') => call(c, 'POST', `/orders/${id}/payment`, { body: { method }, headers: { 'X-Order-Token': statusToken } }),
+  claimUpi: (c, id, statusToken) => call(c, 'POST', `/orders/${id}/payment/claim`, { headers: { 'X-Order-Token': statusToken } }),
   paymentStatus: (c, id, statusToken) => call(c, 'GET', `/orders/${id}/payment`, { headers: { 'X-Order-Token': statusToken } }),
   cancelPayment: (c, id, statusToken, payAtCounter) => call(c, 'POST', `/orders/${id}/payment/cancel`, { body: { payAtCounter }, headers: { 'X-Order-Token': statusToken } }),
   simulateTap: (c, id, statusToken) => call(c, 'POST', `/orders/${id}/payment/simulate`, { headers: { 'X-Order-Token': statusToken } }),

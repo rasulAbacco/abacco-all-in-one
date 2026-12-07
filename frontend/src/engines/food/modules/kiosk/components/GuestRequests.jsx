@@ -31,9 +31,17 @@ export function GuestRequests() {
 export function SelfOrderBadge({ order }) {
   const so = order.selfOrder || (order.channel === 'qr' ? { source: 'qr' } : order.channel === 'kiosk' ? { source: 'kiosk' } : null);
   if (!so) return null;
-  return (
+  const badge = (
     <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300" title={so.device ? `From ${so.device}` : undefined}>
       {so.source === 'qr' ? 'Table QR' : 'Kiosk'}{so.tent ? ` · Tent ${so.tent}` : ''}
     </span>
+  );
+  if (!so.upiClaimed) return badge;
+  // The guest says they paid by UPI on the kiosk QR: check the money arrived, then take the payment as UPI.
+  return (
+    <>
+      {badge}
+      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200" title="The guest says they paid by UPI. Check your UPI app, then take the payment on the POS.">UPI paid? Check</span>
+    </>
   );
 }

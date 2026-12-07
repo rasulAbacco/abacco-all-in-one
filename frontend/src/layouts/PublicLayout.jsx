@@ -1,0 +1,162 @@
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../shared/auth/AuthContext.jsx';
+import { useShellStore } from '../store/session.store.js';
+import { MkIcon } from '../core/marketing/components/MkIcon.jsx';
+import { mk } from '../core/marketing/components/ui.js';
+import { COMPANY } from '../core/marketing/data/company.js';
+import '../core/marketing/marketing.css';
+
+export const PUBLIC_NAV = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/services', label: 'Platforms' },
+  { to: '/industries', label: 'Industries' },
+  { to: '/features', label: 'Features' },
+  { to: '/pricing', label: 'Pricing' },
+  { to: '/why-choose-us', label: 'Why us' },
+  { to: '/about', label: 'About' },
+  { to: '/help', label: 'Help' },
+];
+
+export function BrandMark({ light = false }) {
+  return (
+    <Link to="/" className="flex items-center gap-2.5" aria-label="Abacco home">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#13307A] to-[#2F5BEA] text-base font-bold text-white shadow-[0_8px_20px_-8px_rgba(47,91,234,.8)]">A</span>
+      <span className="leading-none">
+        <span className={`block text-lg font-semibold tracking-tight ${light ? 'text-white' : 'text-[#0B1B3F] dark:text-white'}`}>Abacco</span>
+        <span className={`block text-[10px] font-medium tracking-[0.2em] uppercase ${light ? 'text-blue-200/70' : 'text-slate-400'}`}>All-in-One</span>
+      </span>
+    </Link>
+  );
+}
+
+export function ThemeToggle({ className = '' }) {
+  const { theme, toggleTheme } = useShellStore();
+  const dark = theme === 'dark';
+  return (
+    <button type="button" onClick={toggleTheme} data-testid="public-theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}
+      className={`grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white/70 text-slate-600 transition hover:border-[#13307A]/30 hover:text-[#13307A] dark:border-white/10 dark:bg-white/5 dark:text-amber-300 dark:hover:bg-white/10 ${className}`}>
+      <MkIcon name={dark ? 'sun' : 'moon'} className="h-[18px] w-[18px]" />
+    </button>
+  );
+}
+
+/** Scroll to the top on page change, or to the #anchor when the link has one. */
+function useScrollRestore() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) { setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); return; }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+}
+
+function Header() {
+  const { status } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const signedIn = status === 'ready';
+  const link = ({ isActive }) => `rounded-full px-3.5 py-2 text-sm font-medium transition ${isActive ? 'bg-[#13307A]/[.07] text-[#13307A] dark:bg-white/10 dark:text-white' : 'text-slate-600 hover:text-[#13307A] dark:text-slate-300 dark:hover:text-white'}`;
+  return (
+    <header className={`fixed inset-x-0 top-0 z-50 transition-all ${scrolled || open ? 'border-b border-slate-200/70 bg-white/80 shadow-[0_10px_30px_-20px_rgba(11,27,63,.25)] backdrop-blur-xl dark:border-white/10 dark:bg-[#050A18]/80' : 'bg-transparent'}`}>
+      <div className={`${mk.container} flex h-[72px] items-center justify-between gap-4`}>
+        <BrandMark />
+        <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
+          {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={link}>{n.label}</NavLink>)}
+        </nav>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          {signedIn ? (
+            <Link to="/dashboard" className={`${mk.btnPrimary} hidden !px-5 !py-2.5 sm:inline-flex`}><MkIcon name="dashboard" className="h-4 w-4" />Open dashboard</Link>
+          ) : (
+            <>
+              <Link to="/login" className="hidden rounded-full px-4 py-2.5 text-sm font-semibold text-[#13307A] transition hover:bg-[#13307A]/[.06] sm:inline-flex dark:text-white dark:hover:bg-white/10">Sign in</Link>
+              <Link to="/register" className={`${mk.btnPrimary} hidden !px-5 !py-2.5 md:inline-flex`}>Start free trial</Link>
+            </>
+          )}
+          <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 text-slate-700 xl:hidden dark:border-white/10 dark:text-white" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mk-mobile-nav" onClick={() => setOpen((o) => !o)}>
+            <MkIcon name={open ? 'close' : 'menu'} />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <nav id="mk-mobile-nav" aria-label="Mobile" className="border-t border-slate-200/70 px-5 pt-3 pb-6 xl:hidden dark:border-white/10">
+          <div className="grid gap-1">
+            {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `rounded-xl px-4 py-3 text-base font-medium ${isActive ? 'bg-[#13307A]/[.07] text-[#13307A] dark:bg-white/10 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>{n.label}</NavLink>)}
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {signedIn ? <Link to="/dashboard" className={mk.btnPrimary}>Open dashboard</Link> : (
+              <><Link to="/login" className={mk.btnGhost}>Sign in</Link><Link to="/register" className={mk.btnPrimary}>Start free trial</Link></>
+            )}
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+}
+
+function Footer() {
+  const col = 'text-sm text-slate-400 transition hover:text-white';
+  return (
+    <footer className="relative overflow-hidden bg-[#071230] text-slate-300 dark:bg-[#030712]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_60%_at_10%_0%,rgba(47,91,234,.25),transparent)]" />
+      <div className={`${mk.container} relative grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]`}>
+        <div>
+          <BrandMark light />
+          <p className="mt-5 max-w-xs text-sm leading-relaxed text-slate-400">The all-in-one POS, billing and business management platform by {COMPANY.legalName}. {COMPANY.tagline}.</p>
+        </div>
+        <div>
+          <h2 className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Product</h2>
+          <ul className="mt-5 space-y-3">
+            {[['/services', 'Platforms'], ['/industries', 'Industries'], ['/features', 'Features'], ['/pricing', 'Pricing'], ['/login', 'Sign in']].map(([to, l]) => <li key={to}><Link to={to} className={col}>{l}</Link></li>)}
+          </ul>
+        </div>
+        <div>
+          <h2 className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Company</h2>
+          <ul className="mt-5 space-y-3">
+            {[['/about', 'About us'], ['/why-choose-us', 'Why choose us'], ['/help', 'Help & support']].map(([to, l]) => <li key={to}><Link to={to} className={col}>{l}</Link></li>)}
+            <li><a href={COMPANY.website} target="_blank" rel="noopener noreferrer" className={col}>abaccotech.com</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Contact</h2>
+          <ul className="mt-5 space-y-4 text-sm">
+            <li><a href={`mailto:${COMPANY.email}`} className="flex gap-3 text-slate-400 hover:text-white"><MkIcon name="mail" className="mt-0.5 h-4 w-4 shrink-0 text-[#8FB0FF]" />{COMPANY.email}</a></li>
+            <li><a href={COMPANY.phoneHref} className="flex gap-3 text-slate-400 hover:text-white"><MkIcon name="phone" className="mt-0.5 h-4 w-4 shrink-0 text-[#8FB0FF]" />{COMPANY.phone}</a></li>
+            <li><a href={COMPANY.mapUrl} target="_blank" rel="noopener noreferrer" className="flex gap-3 text-slate-400 hover:text-white"><MkIcon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[#8FB0FF]" />{COMPANY.address}</a></li>
+          </ul>
+        </div>
+      </div>
+      <div className="relative border-t border-white/10">
+        <div className={`${mk.container} flex flex-col items-center justify-between gap-3 py-6 text-xs text-slate-500 sm:flex-row`}>
+          <p>© {new Date().getFullYear()} {COMPANY.legalName}. All rights reserved.</p>
+          <div className="flex gap-5">{COMPANY.policies.map((p) => <a key={p.href} href={p.href} target="_blank" rel="noopener noreferrer" className="hover:text-white">{p.label}</a>)}</div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/** Public website layout: its own header, footer and theme surface; no session required. */
+export function PublicLayout() {
+  const { theme } = useShellStore();
+  useScrollRestore();
+  return (
+    <div data-testid="public-site" className={`mk-root min-h-screen bg-white text-[#0B1B3F] antialiased dark:bg-[#050A18] dark:text-slate-100 ${theme === 'dark' ? 'pos-dark' : 'pos-light'}`}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
+      <Header />
+      <main id="main"><Suspense fallback={<div className="min-h-[70vh]" />}><Outlet /></Suspense></main>
+      <Footer />
+    </div>
+  );
+}

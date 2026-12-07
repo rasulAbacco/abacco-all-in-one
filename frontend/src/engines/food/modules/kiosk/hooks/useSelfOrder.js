@@ -6,7 +6,7 @@ const scope = (c) => ['self-order', c?.mode, c?.mode === 'kiosk' ? c?.deviceId :
 
 /** Who this screen is (kiosk / table), branding and pricing settings. */
 export function useSelfOrderSession(credential) {
-  return useQuery({ queryKey: [...scope(credential), 'session'], queryFn: () => selfOrderApi.session(credential), enabled: !!credential, retry: false, staleTime: 60_000, refetchInterval: 5 * 60_000 });
+  return useQuery({ queryKey: [...scope(credential), 'session'], queryFn: () => selfOrderApi.session(credential), enabled: !!credential, retry: false, staleTime: 15_000, refetchInterval: 60_000 });
 }
 
 /** Guest menu, refreshed every minute (sold-out items, menus opening / closing, offers starting / ending). */

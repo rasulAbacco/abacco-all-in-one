@@ -1,5 +1,5 @@
-import { describe, expect, it, beforeAll } from 'vitest';
-import { api, registerTenant } from '../helpers/api.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { api, client, registerTenant } from '../helpers/api.js';
 
 const idem = (t) => ({ 'Idempotency-Key': t.idem() });
 const ok = (r, status = 200) => { expect(r.status, JSON.stringify(r.body)).toBe(status); return r.body.data; };
@@ -196,5 +196,99 @@ describe('Kiosk card payments (test reader, Stripe key kept secret)', () => {
     const k2 = kiosk(ok(await api().post('/api/v1/device/pair').send({ code: other.pairingCode })).deviceToken);
     const o = ok(await k.post(`${S}/orders`).send({ clientId: 'card-order-0003', payment: 'card', lines: [{ productId: burger.id, quantity: 1 }] }), 201);
     expect((await k2.post(`${S}/orders/${o.id}/payment`).set('X-Order-Token', o.statusToken)).status).toBe(404);
+  });
+});
+
+describe('Kiosk phone payments (UPI QR, staff confirm)', () => {
+  let t; let k; let dish;
+  beforeAll(async () => {
+    const owner = await registerTenant('RESTAURANT');
+    const biz = ok(await owner.post('/api/v1/businesses').send({ type: 'RESTAURANT', name: 'Chennai Kitchen', currency: 'INR', timezone: 'Asia/Kolkata' }), 201);
+    t = client({ ...owner, businessId: biz.id ?? biz.business?.id });
+    dish = ok(await t.post('/api/v1/catalog/products').send({ kind: 'MENU_ITEM', name: 'Masala Dosa', priceCents: 12000 }), 201);
+    const dev = ok(await t.post('/api/v1/devices').send({ name: 'UPI kiosk', kind: 'kiosk' }), 201);
+    k = kiosk(ok(await api().post('/api/v1/device/pair').send({ code: dev.pairingCode })).deviceToken);
+  });
+
+  it('needs a UPI ID, then offers "pay by phone" (INR only)', async () => {
+    expect((await t.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'upi' } })).body.error.code).toBe('UPI_ID_REQUIRED');
+    expect((await t.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'upi', upiId: 'not a vpa' } })).status).toBe(422);
+    ok(await t.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'upi', upiId: 'chennaikitchen@okhdfcbank', upiName: 'Chennai Kitchen' } }));
+    expect(ok(await k.get(`${S}/session`)).payment).toMatchObject({ options: ['phone', 'counter'], phoneMode: 'upi' });
+  });
+
+  it('shows a UPI QR; "I have paid" sends the order to the counter flagged for staff to check', async () => {
+    const o = ok(await k.post(`${S}/orders`).send({ clientId: 'upi-order-0001', orderType: 'TAKEAWAY', payment: 'phone', lines: [{ productId: dish.id, quantity: 1 }] }), 201);
+    expect(o).toMatchObject({ payAt: 'kiosk', status: 'OPEN' });
+    const hdr = { 'X-Order-Token': o.statusToken };
+    const start = ok(await k.post(`${S}/orders/${o.id}/payment`).set(hdr).send({ method: 'phone' }));
+    expect(start).toMatchObject({ status: 'waiting', provider: 'upi', upiId: 'chennaikitchen@okhdfcbank', amountCents: o.totalCents });
+    expect(start.qrSvg).toContain('<svg');
+    expect((await k.post(`${S}/orders/${o.id}/payment/simulate`).set(hdr)).body.error.code).toBe('NOT_SIMULATED');
+    const claimed = ok(await k.post(`${S}/orders/${o.id}/payment/claim`).set(hdr));
+    expect(claimed).toMatchObject({ payAt: 'counter', status: 'OPEN', paymentStatus: 'claimed' });
+    const card = ok(await t.get('/api/v1/food/orders/active')).find((x) => x.id === o.id);
+    expect(card.selfOrder).toMatchObject({ payAt: 'counter', upiClaimed: true });
+  });
+
+  it('UPI is not offered for a business that does not bill in INR', async () => {
+    const usd = await registerTenant('RESTAURANT');
+    const dev = ok(await usd.post('/api/v1/devices').send({ name: 'K', kind: 'kiosk' }), 201);
+    const k2 = kiosk(ok(await api().post('/api/v1/device/pair').send({ code: dev.pairingCode })).deviceToken);
+    ok(await usd.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'upi', upiId: 'shop@okicici' } }));
+    expect(ok(await k2.get(`${S}/session`)).payment.options).toEqual(['counter']);
+  });
+});
+
+describe('Kiosk phone payments (Stripe Checkout QR, confirmed by the server)', () => {
+  let t; let k; let dish;
+  const stripe = { sessions: new Map(), paid: false };
+  const fakeStripe = async (url, init = {}) => {
+    const u = new URL(url);
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (init.method === 'POST' && u.pathname === '/v1/checkout/sessions') {
+      const f = new URLSearchParams(init.body);
+      expect(init.headers['Idempotency-Key']).toMatch(/^abacco-kioskqr-/);
+      const s = { id: `cs_test_${stripe.sessions.size + 1}`, url: 'https://checkout.stripe.com/c/pay/cs_test', status: 'open', payment_status: 'unpaid', currency: f.get('line_items[0][price_data][currency]'), amount_total: Number(f.get('line_items[0][price_data][unit_amount]')), metadata: { orderId: f.get('metadata[orderId]') }, payment_intent: null, successUrl: f.get('success_url') };
+      stripe.sessions.set(s.id, s);
+      return json(s);
+    }
+    const m = u.pathname.match(/^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/);
+    if (m) {
+      const s = stripe.sessions.get(m[1]);
+      if (m[2]) { s.status = 'expired'; return json(s); }
+      if (stripe.paid) Object.assign(s, { status: 'complete', payment_status: 'paid', payment_intent: `pi_${s.id}` });
+      return json(s);
+    }
+    return json({ error: { type: 'invalid_request_error' } }, 404);
+  };
+  beforeAll(async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeStripe));
+    t = await registerTenant('RESTAURANT');
+    dish = ok(await t.post('/api/v1/catalog/products').send({ kind: 'MENU_ITEM', name: 'Smash Burger', priceCents: 1100 }), 201);
+    const dev = ok(await t.post('/api/v1/devices').send({ name: 'QR kiosk', kind: 'kiosk' }), 201);
+    k = kiosk(ok(await api().post('/api/v1/device/pair').send({ code: dev.pairingCode })).deviceToken);
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('QR to a Stripe page; the server confirms the payment with Stripe and the order goes to the KDS', async () => {
+    expect((await t.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'stripe' } })).body.error.code).toBe('STRIPE_KEY_REQUIRED');
+    ok(await t.put('/api/v1/food/settings').send({ kiosk: { phonePay: 'stripe', stripeSecretKey: 'sk_test_abcdefghijklmnop1234' } }));
+    expect(ok(await k.get(`${S}/session`)).payment).toMatchObject({ options: ['phone', 'counter'], phoneMode: 'stripe' });
+    const o = ok(await k.post(`${S}/orders`).send({ clientId: 'qrpay-order-01', orderType: 'TAKEAWAY', payment: 'phone', lines: [{ productId: dish.id, quantity: 2 }] }), 201);
+    const hdr = { 'X-Order-Token': o.statusToken };
+    const start = ok(await k.post(`${S}/orders/${o.id}/payment`).set(hdr).send({ method: 'phone' }));
+    expect(start).toMatchObject({ status: 'waiting', provider: 'stripe', amountCents: o.totalCents, testMode: true });
+    expect(start.qrSvg).toContain('<svg');
+    expect([...stripe.sessions.values()][0].successUrl).toMatch(/\/pay-done\?n=/);
+    expect(ok(await k.get(`${S}/orders/${o.id}/payment`).set(hdr)).status).toBe('waiting');
+    stripe.paid = true;
+    const paid = ok(await k.get(`${S}/orders/${o.id}/payment`).set(hdr));
+    expect(paid).toMatchObject({ status: 'paid', order: { status: 'PAID', kitchenStatus: 'sent' } });
+    const full = ok(await t.get(`/api/v1/orders/${o.id}`));
+    expect(full.payments).toEqual([expect.objectContaining({ method: 'CARD', provider: 'kiosk', reference: 'pi_cs_test_1', amountCents: o.totalCents })]);
+    // Polling again does not record it twice.
+    ok(await k.get(`${S}/orders/${o.id}/payment`).set(hdr));
+    expect(ok(await t.get(`/api/v1/orders/${o.id}`)).payments).toHaveLength(1);
   });
 });

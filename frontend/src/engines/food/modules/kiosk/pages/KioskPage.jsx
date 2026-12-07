@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LuArrowLeft, LuArrowRight, LuCheck, LuCreditCard, LuFlame, LuMoon, LuSearch, LuShoppingBag, LuSparkles, LuStar, LuStore, LuSun, LuTrash2, LuUtensils, LuX } from 'react-icons/lu';
+import { LuArrowLeft, LuArrowRight, LuCheck, LuCreditCard, LuFlame, LuMoon, LuSearch, LuSmartphone, LuShoppingBag, LuSparkles, LuStar, LuStore, LuSun, LuTrash2, LuUtensils, LuX } from 'react-icons/lu';
 import { money } from '../../../../../shared/utils/format.js';
 import { pairKiosk } from '../api/selfOrder.api.js';
 import { useGuestMenu, useOrderStatus, usePlaceOrder, useSelfOrderSession } from '../hooks/useSelfOrder.js';
@@ -117,6 +117,9 @@ export function KioskPage() {
   const payAtCounter = useCallback((order) => { setPlaced((cur) => ({ ...cur, ...order })); setStage('done'); }, []);
   const warning = useIdle(s?.idleSeconds || 90, ['menu', 'review'].includes(stage) && !place.isPending, restart);
 
+  // Pick up settings changes (payment options, branding) at the start of every order and before paying.
+  const { refetch: refetchSession } = session;
+  useEffect(() => { if (stage === 'welcome' || stage === 'review') refetchSession(); }, [stage, refetchSession]);
   useEffect(() => { if (s?.renewedDeviceToken) { kioskDevice.renew(s.renewedDeviceToken); setDevice(kioskDevice.get()); } }, [s?.renewedDeviceToken]);
   const gone = [session.error, menuError].find((e) => DEVICE_GONE.includes(e?.code));
   useEffect(() => { if (gone) { kioskDevice.clear(); setDevice(null); } }, [gone]);
@@ -158,7 +161,7 @@ export function KioskPage() {
     try {
       const order = await place.mutateAsync({ ...cart.orderBody(), payment: method });
       setPlaced(order); cart.reset();
-      setStage(method === 'card' && order.status !== 'PAID' ? 'pay' : 'done');
+      setStage(method !== 'counter' && order.status !== 'PAID' ? 'pay' : 'done');
     } catch (err) {
       setError(err.message);
       if (['ITEM_SOLD_OUT', 'ITEM_NOT_ON_MENU', 'ITEM_UNAVAILABLE'].includes(err.code)) refetchMenu();
@@ -191,13 +194,15 @@ export function KioskPage() {
   }
 
   if (stage === 'pay' && placed) {
-    return shell(<KioskPayment credential={credential} placed={placed} currency={currency} canCounter={options.includes('counter')} onPaid={paid} onCounter={payAtCounter} onAbandon={restart} />);
+    return shell(<KioskPayment credential={credential} placed={placed} currency={currency} method={method} canCounter={options.includes('counter')} onPaid={paid} onCounter={payAtCounter} onAbandon={restart} />);
   }
 
   if (stage === 'done') {
     const live = { ...placed, ...(status.data || {}) };
     const isPaid = placed?.status === 'PAID' || live.status === 'PAID' || live.paymentStatus === 'paid';
-    const unpaid = !isPaid && live.payAt === 'counter';
+    // The status poll can lag behind what this screen just did (switched to the counter / UPI claimed): trust both.
+    const unpaid = !isPaid && (live.payAt === 'counter' || placed?.payAt === 'counter');
+    const upiClaimed = unpaid && (live.paymentStatus === 'claimed' || placed?.paymentStatus === 'claimed');
     return shell(
       <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[#0d0b0a] p-10 text-center text-white">
         <span className="ko-blob left-[-10%] top-[-20%] h-[55vh] w-[55vh]" style={{ background: 'var(--accent)' }} />
@@ -209,12 +214,14 @@ export function KioskPage() {
           </span>
           <p className="ko-fade-up mt-6 text-3xl font-semibold text-white/80">Thank you{live.customerName ? `, ${live.customerName}` : ''}! Your order number is</p>
           <p className="ko-pop my-2 bg-gradient-to-b from-white to-white/60 bg-clip-text text-[11rem] font-black leading-none tabular-nums text-transparent" style={{ animationDelay: '150ms' }} aria-live="polite">{live.displayNumber}</p>
-          {unpaid ? (
+          {upiClaimed ? (
+            <p className="ko-fade-up flex items-center gap-3 rounded-full bg-sky-400 px-10 py-5 text-3xl font-black text-sky-950 shadow-xl"><LuSmartphone className="h-8 w-8" />Show your UPI payment at the counter</p>
+          ) : unpaid ? (
             <p className="ko-fade-up flex items-center gap-3 rounded-full bg-amber-400 px-10 py-5 text-3xl font-black text-amber-950 shadow-xl"><LuStore className="h-8 w-8" />Please pay {money(live.totalCents, currency)} at the counter</p>
           ) : isPaid ? (
             <p className="ko-fade-up flex items-center gap-3 rounded-full bg-emerald-500 px-10 py-5 text-3xl font-black text-white shadow-xl"><LuCheck className="h-8 w-8" />Paid · {money(live.totalCents, currency)}</p>
           ) : null}
-          <p className="mt-6 text-2xl text-white/70">{s.kitchenTiming === 'after_payment' && unpaid ? 'We start cooking as soon as you have paid.' : 'We will call your number when it is ready.'}{live.tent ? ` Table tent ${live.tent}.` : ''}</p>
+          <p className="mt-6 text-2xl text-white/70">{upiClaimed ? 'Staff will confirm your payment and start cooking.' : s.kitchenTiming === 'after_payment' && unpaid ? 'We start cooking as soon as you have paid.' : 'We will call your number when it is ready.'}{live.tent ? ` Table tent ${live.tent}.` : ''}</p>
           <div className="ko-glass mt-10 w-full max-w-2xl rounded-[2rem] px-8 py-6 [&_li>span:last-child]:!text-white/85"><StatusSteps kitchenStatus={live.kitchenStatus} takeaway={live.orderType === 'TAKEAWAY'} /></div>
           <button type="button" onClick={restart} className="mt-10 rounded-full bg-white px-12 py-5 text-2xl font-black text-slate-900 shadow-2xl active:scale-95">Start a new order</button>
           <p className="mt-3 text-base text-white/40">This screen resets by itself in a few seconds.</p>
@@ -309,7 +316,13 @@ export function KioskPage() {
   );
 
   if (stage === 'review') {
-    const payLabel = method === 'card' ? `Pay ${money(bill.totalCents, currency)} by card` : `Place order · ${money(bill.totalCents, currency)}`;
+    const total = money(bill.totalCents, currency);
+    const payLabel = method === 'card' ? `Pay ${total} by card` : method === 'phone' ? `Pay ${total} by phone` : `Place order · ${total}`;
+    const PAY = {
+      card: { icon: LuCreditCard, tone: 'from-indigo-500 to-sky-500', label: 'Card here', hint: 'Tap, insert or swipe on the reader' },
+      phone: { icon: LuSmartphone, tone: 'from-violet-500 to-fuchsia-500', label: 'Scan & pay on phone', hint: s.payment?.phoneMode === 'upi' ? 'GPay, PhonePe, Paytm or any UPI app' : 'Apple Pay, Google Pay or card' },
+      counter: { icon: LuStore, tone: 'from-amber-400 to-orange-500', label: 'At the counter', hint: 'Cash or card when you collect' },
+    };
     const field = 'mt-2 w-full rounded-2xl border-2 border-transparent bg-white px-5 py-4 text-xl ring-1 ring-slate-900/5 focus:border-[var(--accent)] focus:outline-none dark:bg-[#181b22] dark:ring-white/10';
     return shell(
       <>
@@ -358,12 +371,12 @@ export function KioskPage() {
             <div className="mt-3 space-y-3">
               {options.map((o) => {
                 const on = method === o;
-                const card = o === 'card';
-                const I = card ? LuCreditCard : LuStore;
+                const P = PAY[o] || PAY.counter;
+                const I = P.icon;
                 return (
                   <button type="button" key={o} aria-pressed={on} onClick={() => setPayWith(o)} className={`relative flex w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition active:scale-[0.98] ${on ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-slate-200 dark:border-white/10'}`}>
-                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${card ? 'bg-gradient-to-br from-indigo-500 to-sky-500' : 'bg-gradient-to-br from-amber-400 to-orange-500'} text-white`}><I className="h-6 w-6" /></span>
-                    <span className="flex-1"><span className="block text-lg font-black">{card ? 'Card here' : 'At the counter'}</span><span className={`block text-sm ${muted}`}>{card ? 'Tap, insert or swipe on the reader' : 'Cash or card when you collect'}</span></span>
+                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${P.tone} text-white`}><I className="h-6 w-6" /></span>
+                    <span className="flex-1"><span className="block text-lg font-black">{P.label}</span><span className={`block text-sm ${muted}`}>{P.hint}</span></span>
                     <span className={`grid h-7 w-7 place-items-center rounded-full border-2 ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-slate-300 dark:border-white/20'}`}>{on && <LuCheck className="h-4 w-4" />}</span>
                   </button>
                 );
@@ -372,8 +385,8 @@ export function KioskPage() {
             <div className="mt-auto pt-6 [&_dl]:!text-inherit">
               <Totals bill={bill} currency={currency} big />
               {error && <p role="alert" className="ko-shake mt-4 rounded-2xl bg-red-50 px-4 py-3 text-base font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">{error}</p>}
-              <button type="button" disabled={!cart.lines.length || place.isPending} onClick={submit} className="mt-5 flex w-full items-center justify-center gap-3 rounded-2xl bg-[var(--accent)] py-5 text-2xl font-black text-white shadow-[0_18px_36px_-14px_var(--accent)] active:scale-[0.99] disabled:opacity-40">
-                {method === 'card' ? <LuCreditCard className="h-7 w-7" /> : <LuCheck className="h-7 w-7" />}
+              <button type="button" disabled={!cart.lines.length || place.isPending} onClick={submit} className="mt-5 flex w-full items-center justify-center gap-3 whitespace-nowrap rounded-2xl bg-[var(--accent)] py-5 text-xl font-black text-white shadow-[0_18px_36px_-14px_var(--accent)] active:scale-[0.99] disabled:opacity-40">
+                {method === 'card' ? <LuCreditCard className="h-7 w-7" /> : method === 'phone' ? <LuSmartphone className="h-7 w-7" /> : <LuCheck className="h-7 w-7" />}
                 {place.isPending ? 'Placing your order…' : payLabel}
               </button>
             </div>

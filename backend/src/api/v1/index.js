@@ -13,6 +13,7 @@ import { accountBusinessRoutes } from '../../core/businesses/businesses.routes.j
 import { businessesController } from '../../core/businesses/businesses.controller.js';
 import { overrideTokenMiddleware } from '../../core/roles-permissions/overrides.service.js';
 import { mountCore } from '../../core/index.js';
+import { publicSubscriptionRoutes } from '../../core/subscriptions/subscriptions.routes.js';
 import { mountEngines, mountPublicEngines } from '../../engines/index.js';
 
 export function buildApiV1() {
@@ -25,6 +26,7 @@ export function buildApiV1() {
   v1.use('/auth', onboardingRoutes);
   v1.use('/device', devicePublicRoutes);
   v1.use('/media', mediaRoutes);
+  v1.use('/public', publicSubscriptionRoutes); // marketing site: plan prices, no sign-in
   mountPublicEngines(v1); // self-order kiosk / table QR: own credentials, never staff tokens
 
   // Authenticated, account level

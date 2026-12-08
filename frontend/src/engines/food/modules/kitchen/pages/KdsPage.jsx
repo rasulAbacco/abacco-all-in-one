@@ -15,6 +15,9 @@ import {
 } from "../hooks/useKitchen.js";
 import { TicketCard } from "../components/TicketCard.jsx";
 import { AllDayPanel } from "../components/AllDayPanel.jsx";
+import { RemakeModal } from "../components/RemakeModal.jsx";
+import { RecipeModal } from "../components/RecipeModal.jsx";
+import { useAuth } from "../../../../../shared/auth/AuthContext.jsx";
 
 const COLUMNS = [
   ["New", ["NEW", "ACCEPTED"], "bg-sky-400"],
@@ -46,6 +49,10 @@ export function KdsPage() {
   const item = useKitchenMutation(kitchenApi.setItemStatus);
   const rush = useKitchenMutation(kitchenApi.setPriority);
   const [printError, setPrintError] = useState(null);
+  const { can, hasModule } = useAuth();
+  const [remakeOf, setRemakeOf] = useState(null);
+  const [recipeOf, setRecipeOf] = useState(null);
+  const remake = useKitchenMutation(kitchenApi.remake, { onSuccess: () => setRemakeOf(null) });
   const pickStation = (id) => {
     setStationId(id);
     localStorage.setItem("abacco.kds.station", id);
@@ -93,6 +100,9 @@ export function KdsPage() {
       }),
     onPrint: print,
     onRecall: (t) => status.mutate({ id: t.id, status: "IN_PROGRESS" }),
+    // Remake (wrong or spilled drink) and recipe on screen: barista / kitchen staff.
+    onRemake: can("food.kds.update") ? (t) => setRemakeOf(t) : undefined,
+    onRecipe: hasModule("recipes") ? (t) => setRecipeOf(t) : undefined,
   };
   const live = (stations.data || []).filter(
     (s) => s.isActive && s.kind !== "expo",
@@ -213,6 +223,16 @@ export function KdsPage() {
           {showAllDay && <AllDayPanel stationId={stationId || undefined} />}
         </div>
       )}
+      {remakeOf && (
+        <RemakeModal
+          ticket={remakeOf}
+          busy={remake.isPending}
+          error={remake.error}
+          onClose={() => setRemakeOf(null)}
+          onSubmit={(body) => remake.mutate({ id: remakeOf.id, ...body })}
+        />
+      )}
+      {recipeOf && <RecipeModal ticket={recipeOf} onClose={() => setRecipeOf(null)} />}
     </KDSLayout>
   );
 }

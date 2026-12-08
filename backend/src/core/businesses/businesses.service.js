@@ -9,6 +9,7 @@ import { writeAudit } from '../audit/audit.service.js';
 import { businessesRepository as repo } from './businesses.repository.js';
 import { invalidateTenantContext } from './tenantContext.service.js';
 import { provisionBusiness } from './provisioning.service.js';
+import { assertPlatformOpen, canChoosePlatform } from './platformAvailability.js';
 import { planFitsBusiness } from '../subscriptions/entitlements.js';
 import { paymentsInfo, sellablePlans } from '../subscriptions/checkout.service.js';
 
@@ -26,8 +27,9 @@ export const businessesService = {
     const trial = plans.find((p) => p.isTrial);
     const platforms = Object.values(BUSINESS_TYPES).map((t) => {
       const d = defBy.get(t.key);
-      const available = (d ? d.isEnabled && d.isAvailable : true) && engineOn.get(t.engine) !== false && (t.engine !== 'health' || env.HEALTH_ENABLED);
-      return { key: t.key, slug: t.slug, name: t.name, engine: t.engine, engineName: ENGINES[t.engine]?.name, launch: t.launch, theme: t.theme, available, plans: sellablePlans(plans, { engine: t.engine, type: t.key }) };
+      const comingSoon = !canChoosePlatform(t.key);
+      const available = !comingSoon && (d ? d.isEnabled && d.isAvailable : true) && engineOn.get(t.engine) !== false && (t.engine !== 'health' || env.HEALTH_ENABLED);
+      return { key: t.key, slug: t.slug, name: t.name, engine: t.engine, engineName: ENGINES[t.engine]?.name, launch: t.launch, theme: t.theme, available, comingSoon, plans: sellablePlans(plans, { engine: t.engine, type: t.key }) };
     });
     return { data: { canAdd: Boolean(auth.isOwner), platforms, trialDays: trial?.trialDays ?? 14, payments: paymentsInfo() } };
   },
@@ -41,6 +43,7 @@ export const businessesService = {
     if (!auth.isOwner) throw new ForbiddenError('Only the Super Admin can add businesses.');
     if (requestKey && !/^[\w:.-]{8,128}$/.test(requestKey)) throw new ValidationError({ 'Idempotency-Key': ['Invalid format.'] });
     const { planKey, interval, ...fields } = input;
+    assertPlatformOpen(fields.type);
     if (planKey) {
       const type = BUSINESS_TYPES[fields.type];
       const plan = await repo.planByKey(mainDb, planKey);

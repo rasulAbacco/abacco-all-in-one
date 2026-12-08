@@ -30,6 +30,8 @@ export const bridge = {
   async unpair() { try { await bridge.call('POST', '/unpair'); } finally { localStorage.removeItem(KEY); } },
   printReceipt: (order, business) => bridge.call('POST', '/print/receipt', { order, business: { businessName: business?.businessName, currency: business?.currency, settings: { receiptHeader: business?.settings?.receiptHeader, receiptFooter: business?.settings?.receiptFooter } } }),
   printKitchen: (ticket) => bridge.call('POST', '/print/kitchen', { ticket }),
+  /** Cup labels (counter service): one small label per drink on the label printer (or the kitchen / receipt printer). */
+  printLabels: (labels) => bridge.call('POST', '/print/labels', { labels }),
   openDrawer: () => bridge.call('POST', '/drawer/open'),
   readScale: () => bridge.call('GET', '/scale/weight'),
 };

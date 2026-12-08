@@ -17,9 +17,9 @@ export const crmService = {
     const rows = await repo.dues(tx, ctx);
     return { data: rows, summary: { customers: rows.length, totalCents: rows.reduce((s, r) => s + r.houseBalanceCents, 0) } };
   }),
-  /** Manual ledger posting: due settlement (house payment) or loyalty adjustment. Payments reduce the balance. */
+  /** Manual ledger posting: due settlement (house payment), loyalty or stamp-card adjustment. Payments reduce the balance. */
   postLedger: (ctx, customerId, { ledger, type, amount, note, method }) => withTenant(ctx, async (tx) => {
-    if (ledger === 'loyalty' && !ctx.modules.includes('loyalty')) throw new ForbiddenError('Loyalty is not enabled for this business.', 'MODULE_DISABLED');
+    if ((ledger === 'loyalty' || ledger === 'stamps') && !ctx.modules.includes('loyalty')) throw new ForbiddenError('Loyalty is not enabled for this business.', 'MODULE_DISABLED');
     if (ledger === 'house' && !ctx.modules.includes('houseAccounts')) throw new ForbiddenError('House accounts are not enabled for this business.', 'MODULE_DISABLED');
     // Cash paid against a house account goes into the open drawer, so the count at close matches.
     const session = ledger === 'house' && type === 'payment' && method === 'CASH' ? await resolveCashSession(tx, ctx, null, { required: true }) : null;

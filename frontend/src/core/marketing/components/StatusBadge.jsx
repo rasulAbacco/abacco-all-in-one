@@ -8,7 +8,7 @@ const TONES = {
 
 export function StatusBadge({ status, className = '' }) {
   return (
-    <span data-status={status} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ring-inset ${TONES[status] || TONES['coming-soon']} ${className}`}>
+    <span data-status={status} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap font-semibold tracking-wide ring-1 ring-inset ${TONES[status] || TONES['coming-soon']} ${className}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${status === 'live' ? 'mk-pulse bg-emerald-500' : status === 'in-development' ? 'bg-amber-500' : 'bg-slate-400'}`} />
       {STATUS_LABEL[status] || 'Coming soon'}
     </span>

@@ -4,19 +4,22 @@ import { logChange } from '../../shared/events/outbox.js';
 import { writeAudit } from '../audit/audit.service.js';
 import { customersRepository as repo } from './customers.repository.js';
 
-const LEDGER_COLUMN = { loyalty: 'loyaltyPoints', house: 'houseBalanceCents' };
+const LEDGER_COLUMN = { loyalty: 'loyaltyPoints', house: 'houseBalanceCents', stamps: 'stampCount' };
+const LEDGER_RAW = { loyalty: 'loyalty_points', house: 'house_balance_cents', stamps: 'stamp_count' };
 
 /**
  * Public API: post to a customer ledger (append-only) and update the running balance.
- * house: +charge (customer owes more) / −payment · loyalty: +earn / −redeem.
+ * house: +charge (customer owes more) / −payment · loyalty: +earn / −redeem · stamps (stamp card): +earn / −redeem.
  */
 export async function postCustomerLedger(tx, ctx, { customerId, ledger, type, amount, refType, refId, note, enforceCreditLimit = false }) {
   const rows = await repo.lock(tx, ctx, customerId);
   if (!rows.length) throw new NotFoundError('Customer');
   const row = rows[0];
-  const current = Number(ledger === 'loyalty' ? row.loyalty_points : row.house_balance_cents);
+  if (!LEDGER_COLUMN[ledger]) throw new BusinessRuleError(`Unknown ledger ${ledger}.`, 'LEDGER_UNKNOWN');
+  const current = Number(row[LEDGER_RAW[ledger]]);
   const next = current + Math.round(amount);
   if (ledger === 'loyalty' && next < 0) throw new BusinessRuleError('Not enough loyalty points.', 'LOYALTY_INSUFFICIENT');
+  if (ledger === 'stamps' && next < 0) throw new BusinessRuleError('Not enough stamps for a free drink yet.', 'STAMPS_INSUFFICIENT', { stamps: current });
   if (ledger === 'house' && enforceCreditLimit && amount > 0 && Number(row.credit_limit_cents) > 0 && next > Number(row.credit_limit_cents)) {
     throw new BusinessRuleError('This would exceed the customer credit limit.', 'CREDIT_LIMIT', { limitCents: Number(row.credit_limit_cents), balanceCents: current });
   }

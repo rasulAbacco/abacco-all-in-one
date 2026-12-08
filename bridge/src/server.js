@@ -1,7 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { kitchenTicket, receipt, CMD } from './drivers/escpos.js';
+import { cupLabels, kitchenTicket, receipt, CMD } from './drivers/escpos.js';
 
 export const VERSION = '1.0.0';
 const MAX_BODY = 256 * 1024;
@@ -90,6 +90,14 @@ export function createBridge({ config, store, printers = {}, scale = null, fetch
       if (!body.ticket) throw Object.assign(new Error('ticket is required'), { status: 400 });
       const p = printer('kitchen') || printer('receipt'); if (!p) throw Object.assign(new Error('No kitchen printer configured.'), { status: 409, code: 'NO_PRINTER' });
       await p.write(kitchenTicket(body, { width: config.paperChars }));
+      return { ok: true };
+    },
+    'POST /print/labels': async (req) => {
+      const body = await readJson(req);
+      if (!Array.isArray(body.labels) || !body.labels.length) throw Object.assign(new Error('labels are required'), { status: 400 });
+      if (body.labels.length > 50) throw Object.assign(new Error('Too many labels in one print (50 max).'), { status: 400 });
+      const p = printer('label') || printer('kitchen') || printer('receipt'); if (!p) throw Object.assign(new Error('No label printer configured.'), { status: 409, code: 'NO_PRINTER' });
+      await p.write(cupLabels(body, { width: config.paperChars }));
       return { ok: true };
     },
     'POST /drawer/open': async () => {

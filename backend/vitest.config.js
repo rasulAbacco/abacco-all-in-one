@@ -13,7 +13,7 @@ const env = {
   MIGRATION_HEALTH_URL: process.env.TEST_MIGRATION_HEALTH_URL || `${pg('abacco_owner', 'abacco_owner_dev', 'abacco_health_test')}?schema=health`,
   JWT_SECRET: secret(), JWT_REFRESH_SECRET: secret(), PLATFORM_JWT_SECRET: secret(),
   ENCRYPTION_KEYS: `v1:${randomBytes(32).toString('base64')}`,
-  STRIPE_WEBHOOK_SECRET: `whsec_${randomBytes(16).toString('hex')}`, PLATFORM_MFA_REQUIRED: 'true', HEALTH_ENABLED: 'true', REDIS_URL: '', OUTBOX_PUBLISHER: 'off', LOG_LEVEL: 'silent',
+  STRIPE_WEBHOOK_SECRET: `whsec_${randomBytes(16).toString('hex')}`, PLATFORM_MFA_REQUIRED: 'true', HEALTH_ENABLED: 'true', ALLOW_COMING_SOON_PLATFORMS: 'true', REDIS_URL: '', OUTBOX_PUBLISHER: 'off', LOG_LEVEL: 'silent',
 };
 Object.assign(process.env, env);
 

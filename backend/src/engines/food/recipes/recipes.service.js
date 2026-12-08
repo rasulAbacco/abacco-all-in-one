@@ -32,6 +32,31 @@ export async function explodeRecipe(tx, ctx, line, depth = 0, seen = new Set()) 
   return out;
 }
 
+/**
+ * Public helper (KDS "recipe on screen"): build cards for the items being made, e.g. a Large latte → 18 g beans,
+ * 300 ml milk + the method. Variant recipe first, then the item's base recipe; items without a recipe are left out.
+ * items: [{ key, productId, variantId }] → Map<key, { ingredients: [{ name, quantity, unit }], instructions }>.
+ */
+export async function recipeCards(tx, ctx, items) {
+  const ids = [...new Set(items.map((i) => i.productId).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const recipes = await repo.forProducts(tx, ctx, ids);
+  const ingredientIds = [...new Set(recipes.flatMap((r) => r.lines.map((l) => l.ingredientProductId)))];
+  const names = new Map((await repo.products(tx, ctx, ingredientIds)).map((p) => [p.id, p]));
+  const out = new Map();
+  for (const i of items) {
+    const r = i.productId ? pick(recipes, i.productId, i.variantId) : null;
+    if (!r || (!r.lines.length && !r.instructions)) continue;
+    const per = 1 / Number(r.yieldQty || 1);
+    out.set(i.key, {
+      sizeSpecific: !!r.variantId,
+      ingredients: r.lines.map((l) => ({ name: names.get(l.ingredientProductId)?.name || 'Ingredient', quantity: r3(Number(l.quantity) * per), unit: l.unit || names.get(l.ingredientProductId)?.unit || 'each' })),
+      instructions: r.instructions || null,
+    });
+  }
+  return out;
+}
+
 /** Recipe cost: ingredient lines at average stock cost (or product cost); sub-recipes at their portion cost. */
 async function costOf(tx, ctx, recipe) {
   const ids = recipe.lines.map((l) => l.ingredientProductId);

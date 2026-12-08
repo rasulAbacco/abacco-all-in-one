@@ -13,6 +13,8 @@ const schema = z.object({
   MAIN_DATABASE_URL: z.string().min(1),
   HEALTH_DATABASE_URL: z.string().min(1),
   HEALTH_ENABLED: bool(true),
+  // Lets sign-up and Add business pick platforms that are still coming soon (tests, internal demos). Off in production.
+  ALLOW_COMING_SOON_PLATFORMS: bool(false),
   REDIS_URL: z.string().optional().default(''),
   JWT_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),

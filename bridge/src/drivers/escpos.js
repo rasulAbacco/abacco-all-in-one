@@ -79,3 +79,18 @@ export function kitchenTicket({ ticket }, { width = 42 } = {}) {
   parts.push(line('-'.repeat(width)), line(new Date().toLocaleTimeString('en-US')), CMD.cut);
   return Buffer.concat(parts);
 }
+
+/** Cup labels (counter service): one short label per drink with the call number and name, cut after each. */
+export function cupLabels({ labels = [] }, { width = 42 } = {}) {
+  const parts = [CMD.init];
+  for (const l of labels) {
+    parts.push(CMD.alignCenter, CMD.boldOn, CMD.doubleOn, line([l.callNumber ? `#${l.callNumber}` : null, l.name].filter(Boolean).join(' ') || 'ORDER'), CMD.doubleOff);
+    parts.push(line(String(l.item || '').slice(0, width)), CMD.boldOff, CMD.alignLeft);
+    if (l.options?.length) parts.push(line(`+ ${l.options.join(', ')}`.slice(0, width * 2)));
+    if (l.notes) parts.push(line(`! ${l.notes}`.slice(0, width * 2)));
+    const foot = [l.count > 1 ? `${l.index} of ${l.count}` : null, l.free ? 'FREE' : null, l.orderNumber].filter(Boolean).join('  ');
+    if (foot) parts.push(CMD.alignCenter, line(foot), CMD.alignLeft);
+    parts.push(CMD.cut);
+  }
+  return Buffer.concat(parts);
+}

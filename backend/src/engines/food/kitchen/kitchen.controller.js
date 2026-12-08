@@ -14,5 +14,7 @@ export const kitchenController = {
   setStatus: async (req, res) => res.json(await s.setStatus(req.ctx, req.params.id, req.valid.body)),
   setItemStatus: async (req, res) => res.json(await s.setItemStatus(req.ctx, req.params.id, req.params.itemId, req.valid.body)),
   setPriority: async (req, res) => res.json(await s.setPriority(req.ctx, req.params.id, req.valid.body)),
+  remake: async (req, res) => res.status(201).json(await s.remake(req.ctx, req.params.id, req.valid.body)),
+  recipes: async (req, res) => res.json(await s.recipes(req.ctx, req.params.id)),
   print: async (req, res) => res.json(await s.print(req.ctx, req.params.id)),
 };

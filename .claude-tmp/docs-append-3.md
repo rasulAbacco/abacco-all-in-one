@@ -1,0 +1,1 @@
+- Update (later, 2026-12-07): the catalogue grid was replaced. `/industries` now gives every industry in `INDUSTRIES` (`data/industries.js`, 19 industries, 91 platforms) a full section, with a sticky `IndustryNav` chip bar under the header that scrolls to each one and highlights the section in view. The engine sections keep their ids (`food`, `retail`, `special`, `health`).

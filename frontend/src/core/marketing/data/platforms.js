@@ -27,7 +27,11 @@ const COPY = {
     highlights: ['Barcode scanning, quick keys and hotkeys', 'Weighed items and price-embedded scale labels', 'Hold and resume bills, returns and exchanges', 'Promotions, coupons and member prices', 'Batches, expiry and shelf labels', 'Multi-branch stock and price sharing'],
   },
   'pub-bar': { status: S.DEV, icon: 'pub', tagline: 'Bar tabs, table service and age checks on the food engine.', highlights: ['Open and close bar tabs', 'Age and ID checks', 'Kitchen display for bar food'] },
-  'coffee-shop': { status: S.DEV, icon: 'coffee', tagline: 'Quick counter service, recipes and loyalty for cafés.', highlights: ['Counter POS for fast orders', 'Recipes and production batches', 'Loyalty for regulars'] },
+  'coffee-shop': {
+    status: S.LIVE, icon: 'coffee',
+    tagline: 'Fast counter service for cafés: drinks built to order, called by name, and a stamp card for regulars.',
+    highlights: ['Counter POS with call names and numbers, tips and "the usual"', 'Drink builder: sizes, milks, hot, iced or blended, extra shots and syrups', 'Barista screen with recipe per size, remakes and speed timers', 'Pickup board for customers and cup labels from the bridge', 'Digital stamp card: buy 9, the 10th drink is free', 'Café reports: sales by size, every 15 minutes, speed of service'],
+  },
   'juice-center': { status: S.DEV, icon: 'juice', tagline: 'Made-to-order juices with recipe costing and food safety logs.', highlights: ['Counter and pickup orders', 'Recipe costing', 'Food safety logs'] },
   'hardware-store': { status: S.DEV, icon: 'hardware', tagline: 'Retail till with contractor accounts and service jobs.', highlights: ['Contractor house accounts', 'Service jobs', 'Barcode POS and returns'] },
   'sports-store': { status: S.DEV, icon: 'sports', tagline: 'Retail for sports gear with trade-ins and team customers.', highlights: ['Trade-ins', 'Service jobs (stringing, fitting)', 'Loyalty and promotions'] },

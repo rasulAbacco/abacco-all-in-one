@@ -131,7 +131,8 @@ export const paymentsService = {
   checkout: (ctx, input) => withTenant(ctx, async (tx) => {
     const { payments, ...orderInput } = input;
     const { order, replay } = await createOrderTx(tx, ctx, orderInput);
-    if (replay || !payments.length) return { data: { order, changeCents: order.changeCents ?? 0, dueCents: order.totalCents - order.paidCents }, replay };
+    // No tender: the order stays open, unless nothing is due (e.g. a stamp-card free drink), which closes it as paid.
+    if (replay || (!payments.length && Number(order.totalCents) > 0)) return { data: { order, changeCents: order.changeCents ?? 0, dueCents: order.totalCents - order.paidCents }, replay };
     return { data: await takePaymentsTx(tx, ctx, order.id, payments, { soldAt: input.soldAt }) };
   }),
 

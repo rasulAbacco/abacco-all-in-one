@@ -14,7 +14,7 @@ async function seedMenu(tx, c, { categories, modifierGroups = [], ingredients = 
   }
   const groups = {};
   for (const g of modifierGroups) {
-    groups[g.name] = await tx.modifierGroup.create({ data: { ...s, name: g.name, minSelect: g.min ?? 0, maxSelect: g.max ?? 1, modifiers: { create: g.options.map(([name, priceCents], i) => ({ ...s, name, priceCents, sortOrder: i })) } } });
+    groups[g.name] = await tx.modifierGroup.create({ data: { ...s, name: g.name, minSelect: g.min ?? 0, maxSelect: g.max ?? 1, modifiers: { create: g.options.map(([name, priceCents, ingName, ingQty], i) => ({ ...s, name, priceCents, sortOrder: i, ...(ingName && ing[ingName] ? { ingredientProductId: ing[ingName].id, ingredientQty: ingQty } : {}) })) } } });
   }
   let cs = 0;
   for (const cat of categories) {
@@ -27,7 +27,13 @@ async function seedMenu(tx, c, { categories, modifierGroups = [], ingredients = 
       for (const [vName, vPrice] of opts.variants || []) await tx.productVariant.create({ data: { ...s, productId: p.id, name: vName, priceCents: vPrice } });
       let gs = 0;
       for (const gName of opts.groups || []) await tx.productModifierGroup.create({ data: { ...s, productId: p.id, groupId: groups[gName].id, sortOrder: gs++ } });
-      if (opts.recipe) await tx.foodRecipe.create({ data: { ...s, productId: p.id, yieldQty: 1, lines: { create: opts.recipe.map(([iName, q]) => ({ ...s, ingredientProductId: ing[iName].id, quantity: q, unit: ing[iName].unit })) } } });
+      const recipeLines = (rows) => ({ create: rows.map(([iName, q]) => ({ ...s, ingredientProductId: ing[iName].id, quantity: q, unit: ing[iName].unit })) });
+      if (opts.recipe) await tx.foodRecipe.create({ data: { ...s, productId: p.id, yieldQty: 1, instructions: opts.instructions ?? null, lines: recipeLines(opts.recipe) } });
+      // Recipe per size (e.g. a Large latte uses more milk): variant recipes win over the base recipe when stock is deducted.
+      for (const [vName, rows] of Object.entries(opts.variantRecipes || {})) {
+        const v = await tx.productVariant.findFirst({ where: { productId: p.id, name: vName } });
+        if (v) await tx.foodRecipe.create({ data: { ...s, productId: p.id, variantId: v.id, yieldQty: 1, instructions: opts.instructions ?? null, lines: recipeLines(rows) } });
+      }
     }
   }
 }
@@ -54,13 +60,30 @@ export const FOOD_DEMO = {
       { name: 'Soft drinks', icon: 'cup', color: '#2563EB', station: 'bar', items: [['Soda', 299, { kind: 'GOODS', cost: 80 }], ['Juice', 399, { kind: 'GOODS', cost: 120 }]] },
     ],
   }),
+  // Coffee shop demo: drink builder (size → milk → temperature → shots & syrups), recipes per size, bakery case.
   COFFEE_SHOP: (tx, c) => seedMenu(tx, c, {
-    ingredients: [['Espresso beans', 'kg', 2400, 10], ['Milk', 'l', 120, 40], ['Oat milk', 'l', 300, 12]],
-    modifierGroups: [{ name: 'Milk', min: 0, max: 1, options: [['Whole milk', 0], ['Oat milk', 75], ['Almond milk', 75]] }, { name: 'Extras', min: 0, max: 3, options: [['Extra shot', 90], ['Vanilla syrup', 60], ['Caramel syrup', 60]] }],
+    ingredients: [['Espresso beans', 'kg', 2400, 10], ['Milk', 'l', 120, 40], ['Oat milk', 'l', 300, 12], ['Almond milk', 'l', 320, 8], ['Chai concentrate', 'l', 600, 5], ['Cocoa', 'kg', 1200, 3], ['Vanilla syrup', 'l', 900, 3], ['Caramel syrup', 'l', 900, 3]],
+    modifierGroups: [
+      { name: 'Milk', min: 0, max: 1, options: [['Whole milk', 0], ['Skim milk', 0], ['Oat milk', 70, 'Oat milk', 0.2], ['Almond milk', 70, 'Almond milk', 0.2], ['No milk', 0]] },
+      { name: 'Make it', min: 0, max: 1, options: [['Hot', 0], ['Iced', 30], ['Blended', 80]] },
+      { name: 'Shots', min: 0, max: 2, options: [['Extra shot', 90, 'Espresso beans', 0.009], ['Decaf', 0]] },
+      { name: 'Syrups', min: 0, max: 3, options: [['Vanilla', 60, 'Vanilla syrup', 0.015], ['Caramel', 60, 'Caramel syrup', 0.015], ['Hazelnut', 60]] },
+    ],
     categories: [
-      { name: 'Espresso bar', icon: 'coffee', color: '#7C4A2D', station: 'barista', items: [['Espresso', 299, { quick: true, recipe: [['Espresso beans', 0.018]] }], ['Americano', 349, { quick: true, variants: [['Small', 349], ['Large', 429]], recipe: [['Espresso beans', 0.018]] }], ['Cappuccino', 449, { quick: true, groups: ['Milk', 'Extras'], variants: [['Small', 449], ['Medium', 499], ['Large', 549]], recipe: [['Espresso beans', 0.018], ['Milk', 0.15]] }], ['Latte', 479, { groups: ['Milk', 'Extras'], variants: [['Small', 479], ['Large', 579]], recipe: [['Espresso beans', 0.018], ['Milk', 0.2]] }]] },
-      { name: 'Tea & more', icon: 'cup', color: '#16A34A', station: 'barista', items: [['Chai Latte', 449, { groups: ['Milk'] }], ['Hot Chocolate', 429, { groups: ['Milk'] }]] },
-      { name: 'Bakery', icon: 'croissant', color: '#CA8A04', items: [['Butter Croissant', 349, { kind: 'GOODS', quick: true, cost: 120 }], ['Blueberry Muffin', 329, { kind: 'GOODS', cost: 110 }], ['Banana Bread', 379, { kind: 'GOODS', cost: 130 }]] },
+      { name: 'Espresso bar', icon: 'coffee', color: '#7C4A2D', station: 'barista', items: [
+        ['Espresso', 299, { quick: true, code: 'ESP', groups: ['Shots'], variants: [['Single', 299], ['Double', 379]], recipe: [['Espresso beans', 0.009]], variantRecipes: { Double: [['Espresso beans', 0.018]] }, instructions: 'Grind 18 g, tamp, pull 25–30 s.' }],
+        ['Americano', 349, { quick: true, code: 'AME', groups: ['Make it', 'Shots'], variants: [['Small', 349], ['Large', 429]], recipe: [['Espresso beans', 0.018]], instructions: 'Double shot over hot water (iced: over ice).' }],
+        ['Cappuccino', 449, { quick: true, code: 'CAP', groups: ['Milk', 'Shots', 'Syrups'], variants: [['Small', 449], ['Medium', 499], ['Large', 549]], recipe: [['Espresso beans', 0.018], ['Milk', 0.12]], variantRecipes: { Medium: [['Espresso beans', 0.018], ['Milk', 0.16]], Large: [['Espresso beans', 0.027], ['Milk', 0.2]] }, instructions: 'Shot, then 1/3 steamed milk, 2/3 foam.' }],
+        ['Latte', 479, { quick: true, code: 'LAT', groups: ['Milk', 'Make it', 'Shots', 'Syrups'], variants: [['Small', 479], ['Large', 579]], recipe: [['Espresso beans', 0.018], ['Milk', 0.2]], variantRecipes: { Large: [['Espresso beans', 0.027], ['Milk', 0.3]] }, instructions: 'Shot, steam milk to 65 °C, thin foam layer.' }],
+        ['Flat White', 449, { groups: ['Milk', 'Shots'], recipe: [['Espresso beans', 0.018], ['Milk', 0.12]], instructions: 'Ristretto double, silky microfoam.' }],
+        ['Mocha', 529, { groups: ['Milk', 'Make it', 'Shots'], variants: [['Small', 529], ['Large', 619]], recipe: [['Espresso beans', 0.018], ['Milk', 0.2], ['Cocoa', 0.02]] }],
+      ] },
+      { name: 'Tea & more', icon: 'cup', color: '#16A34A', station: 'barista', items: [
+        ['Chai Latte', 449, { quick: true, groups: ['Milk', 'Make it'], variants: [['Small', 449], ['Large', 529]], recipe: [['Chai concentrate', 0.08], ['Milk', 0.18]] }],
+        ['Hot Chocolate', 429, { groups: ['Milk', 'Syrups'], recipe: [['Cocoa', 0.03], ['Milk', 0.25]] }],
+        ['Cold Brew', 449, { groups: ['Milk', 'Syrups'], recipe: [['Espresso beans', 0.025]] }],
+      ] },
+      { name: 'Bakery', icon: 'croissant', color: '#CA8A04', items: [['Butter Croissant', 349, { kind: 'GOODS', quick: true, cost: 120 }], ['Blueberry Muffin', 329, { kind: 'GOODS', cost: 110 }], ['Banana Bread', 379, { kind: 'GOODS', cost: 130 }], ['Almond Croissant', 399, { kind: 'GOODS', cost: 140 }]] },
     ],
   }),
   JUICE_CENTER: (tx, c) => seedMenu(tx, c, {

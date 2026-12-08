@@ -9,3 +9,4 @@ export const ticketStatusBody = z.object({ status: z.enum(['ACCEPTED', 'IN_PROGR
 export const itemStatusBody = z.object({ status: z.enum(['IN_PROGRESS', 'READY']) });
 export const priorityBody = z.object({ priority: z.enum(['NORMAL', 'RUSH']) });
 export const routesBody = z.object({ routes: z.array(z.object({ categoryId: uuid, stationId: uuid })).max(500) });
+export const remakeBody = z.object({ itemIds: z.array(uuid).max(50).optional(), reason: z.string().trim().max(120).optional() });

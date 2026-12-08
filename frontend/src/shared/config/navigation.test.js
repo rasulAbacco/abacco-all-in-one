@@ -21,6 +21,17 @@ describe('navigation is config-driven per platform', () => {
     const s = paths(navFor(entFor('SUPERMARKET'), all));
     for (const p of ['/billing', '/food/menus', '/food/tips', '/food/reports', '/food/settings', '/food/safety']) expect(s).not.toContain(p);
   });
+  it('coffee shop gets the counter screens (pickup board, café reports) with café labels; restaurant does not', () => {
+    const items = navFor(entFor('COFFEE_SHOP'), all);
+    const c = paths(items);
+    expect(c).toEqual(expect.arrayContaining(['/pos', '/kitchen', '/pickup', '/food/cafe-reports', '/food/settings', '/loyalty']));
+    expect(c).not.toContain('/tables');
+    expect(items.find((n) => n.to === '/food/settings').label).toBe('Café settings');
+    const r = paths(navFor(entFor('RESTAURANT'), all));
+    expect(r).not.toContain('/pickup');
+    expect(r).not.toContain('/food/cafe-reports');
+    expect(paths(navFor(entFor('JUICE_CENTER'), all))).not.toContain('/pickup');
+  });
   it('a waiter sees service screens but not restaurant admin', () => {
     const waiter = (p) => ['orders.order.create', 'food.table.view', 'food.table.manage', 'food.kds.view', 'food.reservation.manage', 'payments.payment.take'].includes(p);
     const items = paths(navFor(entFor('RESTAURANT'), waiter));

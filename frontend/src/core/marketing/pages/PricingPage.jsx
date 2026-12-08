@@ -21,7 +21,7 @@ export function PricingPage() {
   const trial = plans.find((p) => p.isTrial);
   return (
     <>
-      <PageHero eyebrow="Pricing" title="Simple pricing," accent="no surprises" subtitle={`Start with a ${trial?.trialDays || 14}-day free trial with every feature. Pick a plan when you are ready; switch or cancel any time.`} />
+      <PageHero eyebrow="Pricing" title="Simple pricing." accent="No surprises." subtitle={`Start with a ${trial?.trialDays || 14}-day free trial with every feature. Pick a plan when you are ready; switch or cancel any time.`} />
       <section className="pb-20 sm:pb-28">
         <div className={mk.container}><PricingPlans plans={plans} /></div>
       </section>
@@ -34,8 +34,8 @@ export function PricingPage() {
           </Reveal>
           <div className="space-y-3">
             {FAQ.map(([q, a]) => (
-              <details key={q} className="mk-faq group rounded-2xl border border-slate-200 bg-white px-6 py-5 dark:border-white/10 dark:bg-[#0C1630]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-[#0B1B3F] dark:text-white">{q}<span className="mk-faq-chevron transition"><MkIcon name="arrow" className="h-4 w-4 rotate-90" /></span></summary>
+              <details key={q} className="mk-faq group rounded-xl border border-[#DDE2EA] bg-white px-6 py-5 transition hover:border-[#C5CCD8] dark:border-white/10 dark:bg-[#0E1628]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-[#0A1A3F] dark:text-white">{q}<span className="mk-faq-chevron transition"><MkIcon name="arrow" className="h-4 w-4 rotate-90" /></span></summary>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{a}</p>
               </details>
             ))}

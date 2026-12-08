@@ -143,6 +143,12 @@ test('Bridge: print and drawer need the key from pairing; pairing uses the confi
     const w = await (await b.call('GET', '/scale/weight', { key: data.key })).json();
     assert.equal(w.data.weightKg, 1.2);
     assert.equal((await b.call('POST', '/print/kitchen', { body: { ticket: { number: 1, items: [] } }, key: data.key })).status, 200, 'kitchen falls back to the receipt printer');
+    const labels = [{ callNumber: 27, name: 'Sam', item: 'Latte (Large)', options: ['Oat milk'], index: 1, count: 2 }, { callNumber: 27, name: 'Sam', item: 'Mocha', options: [], index: 2, count: 2 }];
+    assert.equal((await b.call('POST', '/print/labels', { body: { labels }, key: data.key })).status, 200, 'cup labels fall back to the receipt printer');
+    const job = b.receiptPrinter.jobs.at(-1).toString('latin1');
+    assert.ok(job.includes('#27 Sam') && job.includes('Latte (Large)') && job.includes('+ Oat milk') && job.includes('1 of 2'));
+    assert.equal(job.split(CMD.cut.toString('latin1')).length - 1, 2, 'one cut per cup');
+    assert.equal((await b.call('POST', '/print/labels', { body: { labels: [] }, key: data.key })).status, 400);
   } finally { b.server.close(); }
 });
 

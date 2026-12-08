@@ -19,6 +19,9 @@ export const FOOD_SETTINGS_DEFAULTS = Object.freeze({
   ],
   tipPool: { poolPercent: 100, basis: 'hours', positions: [] },
   reservation: { defaultDurationMin: 90, depositPerGuestCents: 0, largePartySize: 8 },
+  // Counter service (platforms with counterService in their config, e.g. Coffee shop). Stamp card: one stamp per
+  // drink (items made at a barista / bar / juice station, or the categories picked here); the reward is a free drink.
+  counter: { stampsEnabled: true, stampsRequired: 9, stampCategoryIds: [], tipPercents: [10, 15, 20], autoPrintLabels: false },
   // Self-order kiosk and table QR ordering (module "kiosk").
   kiosk: {
     enabled: true, qrEnabled: true,
@@ -47,6 +50,7 @@ const merge = (stored = {}) => {
     tipPool: { ...d.tipPool, ...(stored.tipPool || {}) },
     reservation: { ...d.reservation, ...(stored.reservation || {}) },
     kiosk: { ...d.kiosk, ...(stored.kiosk || {}) },
+    counter: { ...d.counter, ...(stored.counter || {}) },
     dayparts: stored.dayparts?.length ? stored.dayparts : d.dayparts,
   };
 };
@@ -82,6 +86,7 @@ export const foodSettingsService = {
   update: (ctx, input) => withTenant(ctx, async (tx) => {
     const before = (await repo.get(tx, ctx))?.data || {};
     const next = { ...before, ...input };
+    if (input.counter) next.counter = { ...(before.counter || {}), ...input.counter };
     if (input.kiosk) {
       const { stripeSecretKey, ...kiosk } = input.kiosk;
       if (kiosk.cardPayments === 'test' && env.isProd) throw new BusinessRuleError('The test card reader is not available on the live system.', 'TEST_PAYMENTS_OFF');

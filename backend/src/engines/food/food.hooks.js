@@ -7,10 +7,16 @@ import { explodeRecipe } from './recipes/recipes.service.js';
 import { enforceAgeCheck } from './bar/bar.service.js';
 import { enforceMenuAvailability, restoreLimits } from './menu/menu.service.js';
 import { fireSelfOrderOnPay } from './kiosk/kiosk.service.js';
+import { applyStampReward, assignCallNumber, earnStamps, reverseStamps } from './counter/counter.service.js';
 
 /** Food engine extensions of the core sale lifecycle (core never imports this file). */
 export function registerFoodHooks() {
   registerOrderHook('beforeCreate', 'food', (tx, ctx, input) => assertTableAvailable(tx, ctx, input));
+  // Counter service (Coffee shop): call number + name on every counter order, stamp card earn / reward / reversal.
+  registerOrderHook('beforeCreate', 'food', (tx, ctx, input) => assignCallNumber(tx, ctx, input));
+  registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => applyStampReward(tx, ctx, order, lines));
+  registerOrderHook('afterPaid', 'food', (tx, ctx, order) => earnStamps(tx, ctx, order));
+  registerOrderHook('afterVoid', 'food', (tx, ctx, order) => reverseStamps(tx, ctx, order));
   registerOrderHook('afterCreate', 'food', (tx, ctx, order) => occupyTable(tx, ctx, order));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => enforceAgeCheck(tx, ctx, order, lines));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => enforceMenuAvailability(tx, ctx, order, lines));

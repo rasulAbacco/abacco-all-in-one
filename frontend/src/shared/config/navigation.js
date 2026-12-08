@@ -1,7 +1,7 @@
 /**
  * Sidebar menu generated from the business's enabled modules and the user's permissions (config-driven:
  * one app, 14 platforms). `any` = shown if any module is enabled; `perm` = any of these permissions;
- * `engines` = only for these engines.
+ * `engines` = only for these engines; `counter` = only for platforms whose config has that counterService feature.
  * `icon` is a key of shared/ui/icons.jsx (react-icons), so this file stays plain data.
  * Labels can be renamed per platform with typeConfig.labels (e.g. Products → Menu, Customers → Guests).
  */
@@ -10,6 +10,8 @@ export const NAV = [
   { to: '/pos', label: 'POS', icon: 'receipt', any: ['orders'], perm: ['orders.order.create'], posModes: ['retail', 'counter', 'restaurant'] },
   { to: '/tables', label: 'Tables', icon: 'tables', any: ['tables'], perm: ['food.table.view'] },
   { to: '/kitchen', label: 'Kitchen display', icon: 'chef', any: ['kds'], perm: ['food.kds.view'] },
+  // Counter service (Coffee shop): customer pickup board with call numbers; shown only when the platform config has it.
+  { to: '/pickup', label: 'Pickup board', icon: 'bell', any: ['orders'], perm: ['orders.order.view', 'food.kds.view'], engines: ['food'], counter: 'pickupBoard' },
   { to: '/billing', label: 'Billing', icon: 'card', any: ['tables', 'tabs'], perm: ['payments.payment.take'], engines: ['food'] },
   { to: '/reservations', label: 'Reservations', icon: 'calendarDays', any: ['reservations'], perm: ['food.reservation.manage'] },
   { to: '/hotel/front-desk', label: 'Front desk', icon: 'bell', any: ['hotelReservations'], perm: ['hotel.frontdesk.checkin', 'hotel.reservation.manage'] },
@@ -52,7 +54,8 @@ export const NAV = [
   { section: 'Insights' },
   { to: '/reports', label: 'Reports', icon: 'trending', any: ['reports'], perm: ['reports.sales.view', 'reports.finance.view'] },
   { to: '/analytics', label: 'Advanced analytics', icon: 'chartPie', any: ['advancedReports'], perm: ['reports.sales.view'] },
-  { to: '/food/reports', label: 'Restaurant reports', icon: 'utensils', any: ['reports'], perm: ['food.reports.view'], engines: ['food'] },
+  { to: '/food/cafe-reports', label: 'Café reports', icon: 'coffee', any: ['reports'], perm: ['food.reports.view', 'reports.sales.view'], engines: ['food'], counter: 'callNumbers' },
+  { to: '/food/reports', label: 'Restaurant reports', labelKey: 'foodReports', icon: 'utensils', any: ['reports'], perm: ['food.reports.view'], engines: ['food'] },
   { to: '/health/compliance', label: 'PHI access log', icon: 'shield', any: ['healthCompliance'], perm: ['health.phi.audit.view'] },
   { section: 'Admin' },
   { to: '/users', label: 'Users & roles', icon: 'key', perm: ['users.user.manage', 'users.user.view'] },
@@ -60,7 +63,7 @@ export const NAV = [
   { to: '/integrations', label: 'Integrations', icon: 'plug', any: ['integrations'], perm: ['integrations.manage', 'settings.business.manage'] },
   { to: '/branches', label: 'Branches', icon: 'network', any: ['multiBranch'], perm: ['reports.sales.view'] },
   { to: '/subscription', label: 'Plan & billing', icon: 'card', perm: ['subscription.manage'] },
-  { to: '/food/settings', label: 'Restaurant settings', icon: 'utensils', any: ['orders'], perm: ['food.settings.manage'], engines: ['food'] },
+  { to: '/food/settings', label: 'Restaurant settings', labelKey: 'foodSettings', icon: 'utensils', any: ['orders'], perm: ['food.settings.manage'], engines: ['food'] },
   { to: '/food/kitchen-setup', label: 'Kitchen setup', icon: 'flame', any: ['kds'], perm: ['food.floor.manage'] },
   { to: '/food/kiosk', label: 'Kiosk & QR ordering', icon: 'scan', any: ['kiosk'], perm: ['food.settings.manage'], engines: ['food'] },
 ];
@@ -73,7 +76,8 @@ export function navFor(ent, can) {
     && (!n.perm || n.perm.some(can))
     && (!n.posModes || n.posModes.includes(posMode))
     && (!n.hideFor || !n.hideFor.includes(ent.engine))
-    && (!n.engines || n.engines.includes(ent.engine))))
+    && (!n.engines || n.engines.includes(ent.engine))
+    && (!n.counter || !!ent.typeConfig?.counterService?.[n.counter])))
     .map((n) => (n.labelKey && ent.labels?.[n.labelKey] ? { ...n, label: ent.labels[n.labelKey] } : n));
   // drop empty sections
   return items.filter((n, i) => !n.section || (items[i + 1] && !items[i + 1].section));

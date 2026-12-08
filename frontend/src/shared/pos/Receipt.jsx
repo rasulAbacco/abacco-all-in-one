@@ -6,7 +6,8 @@ import { taxRowLabel } from '../utils/taxTerms.js';
 const TENDER = { CASH: 'Cash', CARD: 'Card', UPI: 'UPI', MOBILE_WALLET: 'Wallet', CHECK: 'Check', GIFT_CARD: 'Gift card', HOUSE_ACCOUNT: 'House account', STORE_CREDIT: 'Store credit', LOYALTY: 'Points', EXCHANGE: 'Exchange credit', EBT_SNAP: 'EBT SNAP', EBT_CASH: 'EBT cash' };
 
 /** Receipt view + print (browser print of an 80 mm layout; the Device Bridge prints ESC/POS when paired). */
-export function ReceiptModal({ open, order, business, onClose, offline }) {
+/** headline / actions (optional): e.g. the coffee counter's big call number and a "Cup labels" button. */
+export function ReceiptModal({ open, order, business, onClose, offline, headline, actions }) {
   if (!open || !order) return null;
   const cur = business?.currency;
   // Voided lines stay on the order for audit but never print; captured tenders show how the bill was paid.
@@ -21,12 +22,14 @@ export function ReceiptModal({ open, order, business, onClose, offline }) {
     window.print();
   };
   return (
-    <Modal open title={offline ? 'Sale saved offline' : 'Sale complete'} onClose={onClose} footer={<><Button variant="secondary" onClick={print}>Print</Button><Button onClick={onClose}>New sale (Enter)</Button></>}>
+    <Modal open title={offline ? 'Sale saved offline' : 'Sale complete'} onClose={onClose} footer={<>{actions}<Button variant="secondary" onClick={print}>Print</Button><Button onClick={onClose}>New sale (Enter)</Button></>}>
+      {headline}
       <div id="receipt" className="print-area pos-light mx-auto max-w-[300px] rounded-lg bg-white p-2 font-mono text-xs text-slate-900">
         <div className="text-center font-semibold">{business?.businessName}</div>
         {business?.settings?.receiptHeader && <div className="text-center">{business.settings.receiptHeader}</div>}
         <div className="my-1 text-center">{order.number || 'Offline sale'} · {dateTime(order.soldAt || order.createdAt || new Date())}</div>
         <hr className="my-1 border-dashed" />
+        {order.meta?.callout?.number && <div className="text-center text-base font-bold">Order #{order.meta.callout.number}{order.meta.callout.name ? ` · ${order.meta.callout.name}` : ''}</div>}
         {(order.lines || []).filter((l) => l.status !== 'VOIDED').map((l, i) => <div key={l.id || i} className="flex justify-between"><span>{qty(l.quantity)} × {l.name}</span><span>{money(l.lineSubtotalCents ?? l.totalCents ?? l.lineTotalCents ?? Math.round(l.unitPriceCents * l.quantity), cur)}</span></div>)}
         <hr className="my-1 border-dashed" />
         <div className="flex justify-between"><span>Subtotal</span><span>{money(order.subtotalCents, cur)}</span></div>
@@ -34,6 +37,7 @@ export function ReceiptModal({ open, order, business, onClose, offline }) {
         {discount - dealCents > 0 && <div className="flex justify-between"><span>Discount</span><span>-{money(discount - dealCents, cur)}</span></div>}
         <div className="flex justify-between"><span>{taxRowLabel(cur, order.pricesIncludeTax ?? business?.settings?.pricesIncludeTax)}</span><span>{money(order.taxCents, cur)}</span></div>
         <div className="flex justify-between font-semibold"><span>Total</span><span>{money(order.totalCents, cur)}</span></div>
+        {Number(order.tipCents) > 0 && <div className="flex justify-between"><span>Tip</span><span>{money(order.tipCents, cur)}</span></div>}
         {payments.length > 0 && <hr className="my-1 border-dashed" />}
         {payments.map((p, i) => <div key={p.id || i} className="flex justify-between"><span>{TENDER[p.method] || p.method}{p.splitLabel ? ` · ${p.splitLabel}` : ''}</span><span>{money(p.amountCents, cur)}</span></div>)}
         {order.changeCents > 0 && <div className="flex justify-between"><span>Change</span><span>{money(order.changeCents, cur)}</span></div>}

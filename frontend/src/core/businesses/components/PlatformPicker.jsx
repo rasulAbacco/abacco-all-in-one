@@ -21,7 +21,7 @@ export function PlatformPicker({ platforms, value, onChange }) {
                     <span aria-hidden className="h-8 w-8 shrink-0 rounded-lg" style={{ background: p.theme?.primary || '#334155' }} />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{p.name}</span>
-                      <span className="flex gap-1">{p.available ? <Badge tone={p.launch === 'full' ? 'green' : 'slate'}>{p.launch === 'full' ? 'Full' : 'Core'}</Badge> : <Badge tone="amber">Not available</Badge>}</span>
+                      <span className="flex gap-1">{p.available ? <Badge tone="green">Live</Badge> : <Badge tone="amber">{p.comingSoon ? 'Coming soon' : 'Not available'}</Badge>}</span>
                     </span>
                   </button>
                 );

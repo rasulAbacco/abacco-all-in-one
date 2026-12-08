@@ -335,6 +335,8 @@ model Customer {
   marketingConsent Boolean @default(false) @map("marketing_consent")
   smsConsent  Boolean   @default(false) @map("sms_consent")
   loyaltyPoints BigInt  @default(0) @map("loyalty_points")
+  /// Stamp card (counter service, e.g. coffee shops): stamps toward the next free drink.
+  stampCount  Int       @default(0) @map("stamp_count")
   houseBalanceCents BigInt @default(0) @map("house_balance_cents")
   totalSpentCents BigInt @default(0) @map("total_spent_cents")
   visits      Int       @default(0)

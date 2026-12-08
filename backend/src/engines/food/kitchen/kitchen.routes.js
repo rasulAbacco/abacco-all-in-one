@@ -25,4 +25,6 @@ kitchenRoutes.post('/orders/:orderId/served', authorize(P.kdsUpdate, P.tableMana
 kitchenRoutes.post('/tickets/:id/status', authorize(P.kdsUpdate, P.tableManage), validate({ body: v.ticketStatusBody }), h(c.setStatus));
 kitchenRoutes.post('/tickets/:id/items/:itemId/status', authorize(P.kdsUpdate), validate({ body: v.itemStatusBody }), h(c.setItemStatus));
 kitchenRoutes.post('/tickets/:id/priority', authorize(P.kdsUpdate, P.tableManage), validate({ body: v.priorityBody }), h(c.setPriority));
+kitchenRoutes.post('/tickets/:id/remake', authorize(P.kdsUpdate), uuidParam('id'), validate({ body: v.remakeBody }), h(c.remake));
+kitchenRoutes.get('/tickets/:id/recipes', authorize(P.kdsView), uuidParam('id'), h(c.recipes));
 kitchenRoutes.post('/tickets/:id/print', authorize(P.kdsView, P.tableManage), h(c.print));

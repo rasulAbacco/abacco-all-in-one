@@ -1,6 +1,7 @@
 /**
  * The 14 business platforms. Configuration, not code: each platform is an engine + modules + theme.
  * Pure data (no imports) — copied verbatim to frontend/src/shared/config by scripts/sync-shared.js.
+ * launch: 'full' = live, open for sign-up and new businesses; 'basic' = coming soon (shown, but cannot be chosen).
  */
 export const ENGINES = {
   food: { key: 'food', name: 'Food & drink' },
@@ -29,12 +30,15 @@ export const BUSINESS_TYPES = {
     orderTypes: ['DINE_IN', 'TAB', 'TAKEAWAY'],
   },
   COFFEE_SHOP: {
-    key: 'COFFEE_SHOP', slug: 'coffee-shop', engine: 'food', name: 'Coffee shop', launch: 'basic',
+    key: 'COFFEE_SHOP', slug: 'coffee-shop', engine: 'food', name: 'Coffee shop', launch: 'full',
     theme: { primary: '#7C4A2D', accent: '#7C4A2D', sidebar: 'brown' }, posMode: 'counter',
-    labels: { products: 'Menu', product: 'Drink / item', customers: 'Customers' },
+    labels: { products: 'Menu', product: 'Drink / item', customers: 'Customers', foodSettings: 'Café settings', foodReports: 'Menu & sales reports' },
     modules: [...CORE_DEFAULTS, 'inventory', 'kds', 'recipes', 'loyalty', 'production', 'waste'],
     roles: ['OWNER', 'ADMIN', 'MANAGER', 'BARISTA', 'CASHIER'],
     orderTypes: ['TAKEAWAY', 'DINE_IN', 'PICKUP'],
+    // Counter service (food engine): pay first, a call number + name on every order, pickup board, cup labels,
+    // the customer's usual, a tip prompt and a stamp card. Other counter platforms can switch these on later.
+    counterService: { callNumbers: true, pickupBoard: true, cupLabels: true, usual: true, tipPrompt: true, stamps: { required: 9 } },
   },
   JUICE_CENTER: {
     key: 'JUICE_CENTER', slug: 'juice-center', engine: 'food', name: 'Juice center', launch: 'basic',
@@ -129,3 +133,6 @@ export const BUSINESS_TYPES = {
 export const BUSINESS_TYPE_KEYS = Object.keys(BUSINESS_TYPES);
 export const bySlug = (slug) => Object.values(BUSINESS_TYPES).find((t) => t.slug === slug);
 export const typesForEngine = (engine) => Object.values(BUSINESS_TYPES).filter((t) => t.engine === engine);
+/** Live platforms (launch 'full'): the only ones a new customer can sign up for or add. The rest show as coming soon. */
+export const isLaunched = (key) => BUSINESS_TYPES[key]?.launch === 'full';
+export const LAUNCHED_TYPE_KEYS = BUSINESS_TYPE_KEYS.filter(isLaunched);

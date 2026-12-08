@@ -37,6 +37,6 @@ Frontend (`frontend/.env.example`). Everything is compiled into the public bundl
 | `VITE_PLATFORM_PATH` | Hidden Platform Admin path |
 | `VITE_BRIDGE_URL` | Local Device Bridge URL (default `https://localhost:8443`) |
 
-Bridge (`bridge/.env.example` for the CLI; the desktop app keeps the same keys in its settings file): `BRIDGE_API_URL`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGINS`, `BRIDGE_RECEIPT_PRINTER`, `BRIDGE_KITCHEN_PRINTER`, `BRIDGE_SCALE`, `BRIDGE_PAPER_CHARS`.
+Bridge (`bridge/.env.example` for the CLI; the desktop app keeps the same keys in its settings file): `BRIDGE_API_URL`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGINS`, `BRIDGE_RECEIPT_PRINTER`, `BRIDGE_KITCHEN_PRINTER`, `BRIDGE_LABEL_PRINTER`, `BRIDGE_SCALE`, `BRIDGE_PAPER_CHARS`.
 
 Compose (`deploy/.env.compose.example`): database role passwords, the secrets above, `APP_URL`, `WEB_PORT`.

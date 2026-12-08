@@ -110,7 +110,18 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 - Needs partner access: live EBT/eWIC authorisation (payment processor), Instacart/DoorDash/Uber Eats partner APIs (their own order formats map onto the Abacco signed order format; no partner credentials yet)
 
 ## Stage 6 — Other twelve platforms (basic)
-- [~] Pub & bar, coffee shop, juice center — backend via food engine; UI via Restaurant POS (tabs, counter charge) builds, not browser-tested
+- [~] Pub & bar, juice center — backend via food engine; UI via Restaurant POS (tabs, counter charge) builds, not browser-tested
+- [x] Coffee shop — full platform (2026-12-07), see docs/modules/coffee-shop.md. Needs `npm run db:migrate` (migration `20261207120000_customer_stamp_card`):
+  - Counter POS: pay first, call name + daily call number on receipt, KDS ticket and pickup board; tip prompt (10/15/20 %, custom, none); "the usual" from the customer's last orders; cup labels via Bridge `POST /print/labels` or browser print
+  - Drink builder: sizes with recipe per size, milk / syrup / extra-shot upcharges that take stock, hot / iced / blended
+  - Barista screen: "#n Name" tickets, remake with reason (RUSH ticket, audited), recipe for the ordered size on screen, speed timers
+  - Pickup board: customer display and staff hand-off (collected)
+  - Stamp card loyalty: earn on paid drinks, free drink at 9 (setting), reversed on void; zero-total checkout now closes as paid
+  - Café reports: by size, 15-minute sales, top drinks, modifiers, speed of service, remakes, stamps
+  - Verified: backend 274 (new `coffee-shop.workflow.test.js` 7), frontend 134, bridge 10, lint clean, build, browser `coffee-shop.mjs` 10/10; regression on a fresh database: `smoke.mjs` 13/13, `restaurant-billing.mjs` 9/9, `supermarket-pos.mjs` 39/39
+  - Marketing site: Coffee shop now Live
+  - Not built: order-ahead with pickup times, subscriptions, roastery / wholesale beans, bakery case screen, stamp clawback on refunds, category picker for stamp-eligible drinks
+  - Known: `offline-sale.mjs` Restaurant takeaway step fails (7/8): the Restaurant POS now sends takeaway to the kitchen first when the Table View is on, and the script still expects "Charge"; Restaurant POS code not changed in this round. Backend lint has 3 older `no-undef` errors in kiosk files
 - [~] Hardware, sports, fruits & veggies — backend + tests; UI via Retail POS + resource screens, not browser-tested per type
 - [x] Hotel (rooms, availability, reservations, check-in/out, folios, night audit, housekeeping), liquor wholesaler (licence-gated sales, routes, deliveries with proof, excise worksheet) — backend + E2E tests; UI: hotel front desk (booking, check-in/out, folio) + config screens built, not browser-tested
 - [x] Demo seed verified on a fresh database: catalogues for all 10 non-health platforms, hotel rooms, restaurant/pub tables
@@ -143,5 +154,5 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 ## Public marketing website (2026-12-07)
 - [x] Public site inside the same app: Home, About, Platforms, Industries, Features, Help, Pricing, Why choose us, Sign In (`frontend/src/core/marketing`, `frontend/src/layouts/PublicLayout.jsx`; docs/modules/marketing-site.md). `/` is now the public home page; the app shell is a pathless layout so every app URL is unchanged; PWA start_url `/dashboard`
 - [x] Sign In reuses AuthContext (same login, MFA, refresh cookie, entitlements); returns to the page the user was sent from, else /dashboard; signed-in visitors to /login go straight to the app
-- [x] Platform status from config (Live: Restaurant, Supermarket; In development: 6; Coming soon: 6); pricing from new public `GET /api/v1/public/plans` (visitor-safe fields) with seeded fallback (`shared/config/plans.js`, synced)
+- [x] Platform status from config (Live: Restaurant, Supermarket, Coffee shop since 2026-12-07; In development: 5; Coming soon: 6); pricing from new public `GET /api/v1/public/plans` (visitor-safe fields) with seeded fallback (`shared/config/plans.js`, synced)
 - [x] Verified: frontend 113 tests, backend 267 tests (new `public-plans.test.js`), lint clean, build; browser 37/37 (all 8 pages light + dark, theme toggle, mobile 390 px menu and no overflow, protected routes redirect to sign in, login + business pick, reload keeps the session, /login when signed in, 7 app routes), `smoke.mjs` 13/13

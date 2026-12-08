@@ -1,0 +1,62 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { catalogueGroups } from '../data/industries.js';
+import { STATUS } from '../data/platforms.js';
+import { IndustryImage } from './IndustryImage.jsx';
+import { MkIcon } from './MkIcon.jsx';
+import { Reveal } from './Reveal.jsx';
+import { StatusBadge } from './StatusBadge.jsx';
+
+const GROUPS = catalogueGroups();
+export const CATALOGUE_COUNT = GROUPS.length;
+const TOTAL = GROUPS.reduce((s, g) => s + g.items.length, 0);
+const AVAILABLE = GROUPS.reduce((s, g) => s + g.items.filter((i) => i.status !== STATUS.SOON).length, 0);
+
+/** Searchable grid of every industry and platform, with each platform's real status. */
+export function IndustryCatalogue() {
+  const [query, setQuery] = useState('');
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return GROUPS;
+    return GROUPS.map((g) => (g.title.toLowerCase().includes(q) ? g : { ...g, items: g.items.filter((i) => i.name.toLowerCase().includes(q)) }))
+      .filter((g) => g.items.length);
+  }, [query]);
+
+  return (
+    <>
+      <div className="mt-10 flex flex-col items-center gap-4">
+        <label className="relative block w-full max-w-lg">
+          <span className="sr-only">Search industries and platforms</span>
+          <MkIcon name="search" className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: pharmacy, school, garage, salon…"
+            className="w-full rounded-xl border border-[#C9D0DC] bg-white py-3.5 pr-4 pl-12 text-[15px] text-[#0A1A3F] outline-none transition placeholder:text-slate-400 focus:border-[#2F5BEA]/60 focus:shadow-[0_0_0_4px_rgba(47,91,234,.12)] dark:border-white/10 dark:bg-[#0E1628] dark:text-white" />
+        </label>
+        <p className="text-sm text-slate-500 dark:text-[#98A2B6]">{GROUPS.length} industries · {TOTAL} platforms · {AVAILABLE} live or in development</p>
+      </div>
+      {groups.length === 0 && <p className="mt-10 text-center text-slate-500">No industry matches “{query}”. <Link to="/help" className="font-semibold text-[#13307A] dark:text-[#AFC2FF]">Ask us about it</Link>.</p>}
+      <Reveal className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3" data-testid="industry-catalogue">
+        {groups.map((g) => (
+            <article key={g.key} id={`cat-${g.key}`} className="flex h-full flex-col rounded-2xl border border-[#DDE2EA] bg-white p-5 dark:border-white/10 dark:bg-[#0E1628]">
+              <header className="flex items-center gap-4">
+                <IndustryImage src={g.image} alt={`${g.title} illustration`} icon={g.icon} tint={g.tint} size="thumb" />
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-[#0A1A3F] dark:text-white">{g.to ? <a href={g.to} className="hover:underline">{g.title}</a> : g.title}</h3>
+                  <p className="mt-1 text-xs text-slate-400">{g.items.length} platform{g.items.length === 1 ? '' : 's'}</p>
+                  <StatusBadge status={g.status} className="mt-2" />
+                </div>
+              </header>
+              <ul className="mt-4 divide-y divide-[#EEF1F5] border-t border-[#EEF1F5] dark:divide-white/5 dark:border-white/5">
+                {g.items.map((it) => (
+                  <li key={it.name} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    {it.to ? <Link to={it.to} className="font-medium text-[#0A1A3F] hover:underline dark:text-white">{it.name}</Link>
+                      : <span className="text-slate-600 dark:text-[#A3ADC2]">{it.name}</span>}
+                    <StatusBadge status={it.status} className="!px-2 !py-0.5 !text-[10px]" />
+                  </li>
+                ))}
+              </ul>
+            </article>
+        ))}
+      </Reveal>
+    </>
+  );
+}

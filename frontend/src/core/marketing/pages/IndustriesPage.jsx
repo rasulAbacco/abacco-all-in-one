@@ -1,56 +1,76 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { CtaBanner } from '../components/CtaBanner.jsx';
+import { IndustryImage } from '../components/IndustryImage.jsx';
+import { IndustryNav } from '../components/IndustryNav.jsx';
 import { MkIcon } from '../components/MkIcon.jsx';
+import { SectionHeading } from '../components/SectionHeading.jsx';
 import { PageHero } from '../components/PageHero.jsx';
 import { Reveal } from '../components/Reveal.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { mk } from '../components/ui.js';
-import { ENGINE_COPY, ENGINE_ORDER, STATUS, engineStatus, platformsByEngine } from '../data/platforms.js';
+import { industryList } from '../data/industries.js';
+import { STATUS } from '../data/platforms.js';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 
-const NEEDS = {
-  food: ['Busy service with tables, tabs and takeaway at once', 'Kitchen tickets that never get lost', 'Recipe costs and waste eating into margins'],
-  retail: ['Long queues at the till', 'Weighed goods, deposits and promotions', 'Stock spread across shelves, stores and suppliers'],
-  special: ['Rooms, folios and housekeeping in sync', 'Licence checks before every sale', 'Delivery routes with proof of delivery'],
-  health: ['Patient privacy above everything', 'Appointments without double bookings', 'Clinical notes, consent and billing together'],
-};
+const INDUSTRIES = industryList();
+const num = (i) => String(i + 1).padStart(2, '0');
+const PLATFORM_COUNT = INDUSTRIES.reduce((s, i) => s + i.items.length, 0);
+
+const rowBase = 'flex items-center justify-between gap-2 rounded-lg border border-[#DDE2EA] bg-white px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/[.02]';
+
+/** One industry in full: status, copy, challenges and platform grid on one side, its artwork on the other. */
+function IndustrySection({ ind, idx }) {
+  const allSoon = ind.items.every((i) => i.status === STATUS.SOON);
+  return (
+    <section id={ind.key} className={`scroll-mt-[136px] ${idx % 2 ? mk.sectionAlt : mk.section}`} aria-labelledby={`ind-${ind.key}`}>
+      <div className={`${mk.container} grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]`}>
+        <Reveal className={idx % 2 ? 'lg:order-2' : ''}>
+          <div className="flex items-center gap-3"><span className="font-mono text-sm font-semibold tracking-wider text-slate-400" aria-hidden>{num(idx)}</span><StatusBadge status={ind.status} /></div>
+          <h2 id={`ind-${ind.key}`} className={`${mk.h2} mt-5`}>{ind.title}</h2>
+          <p className={`${mk.lead} mt-4`}>{ind.text}</p>
+          <p className="mt-8 text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">Challenges we solve</p>
+          <ul className="mt-4 space-y-3">{ind.needs.map((n) => <li key={n} className="flex gap-3 text-[15px] text-slate-600 dark:text-[#A3ADC2]"><MkIcon name="check" className={mk.check} />{n}</li>)}</ul>
+          <p className="mt-8 text-xs font-semibold tracking-[0.14em] text-slate-400 uppercase">{allSoon ? 'Planned billing platforms' : 'Billing platforms'}</p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {ind.items.map((it) => {
+              const label = <span className="flex items-center gap-2"><MkIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />{it.name}</span>;
+              const muted = it.status === STATUS.SOON;
+              return (
+                <li key={it.name}>
+                  {it.to ? (
+                    <Link to={it.to} className={`${rowBase} transition hover:border-[#A9B4C6] dark:hover:border-white/25 ${muted ? 'text-slate-500 dark:text-[#98A2B6]' : 'font-medium text-[#0A1A3F] dark:text-white'}`}>{label}<StatusBadge status={it.status} /></Link>
+                  ) : (
+                    <div className={`${rowBase} text-slate-500 dark:text-[#98A2B6]`}>{label}<StatusBadge status={it.status} /></div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Reveal>
+        <Reveal variant="scale" className={idx % 2 ? 'lg:order-1' : ''}><IndustryImage src={ind.image} alt={`${ind.title} illustration`} icon={ind.icon} tint={ind.tint} /></Reveal>
+      </div>
+    </section>
+  );
+}
 
 export function IndustriesPage() {
-  usePageMeta('Industries', 'Abacco serves food & drink, retail, hospitality & wholesale and healthcare businesses through four industry engines.');
+  usePageMeta('Industries', `Abacco billing platforms for ${INDUSTRIES.length} industries: food & beverage, retail, hospitality, health, manufacturing, construction, transport, education and more.`);
   return (
     <>
-      <PageHero eyebrow="Industries" title="Built around how" accent="your industry works" subtitle="Four industry engines share one secure core. Each engine adds the workflows its businesses need, so a café, a supermarket and a clinic each get the right tools." />
-      <div className="pb-8">
-        {ENGINE_ORDER.map((e, idx) => {
-          const list = platformsByEngine(e);
-          return (
-            <section key={e} id={e} className={`scroll-mt-24 ${idx % 2 ? mk.sectionAlt : mk.section}`} aria-labelledby={`ind-${e}`}>
-              <div className={`${mk.container} grid gap-12 lg:grid-cols-[1fr_1.15fr]`}>
-                <Reveal>
-                  <div className="flex items-center gap-3"><span className={mk.iconTile}><MkIcon name={ENGINE_COPY[e].icon} /></span><StatusBadge status={engineStatus(e)} /></div>
-                  <h2 id={`ind-${e}`} className={`${mk.h2} mt-6`}>{ENGINE_COPY[e].title}</h2>
-                  <p className={`${mk.lead} mt-4`}>{ENGINE_COPY[e].text}</p>
-                  <p className="mt-8 text-xs font-semibold tracking-[0.16em] text-slate-400 uppercase">Challenges we solve</p>
-                  <ul className="mt-4 space-y-3">
-                    {NEEDS[e].map((n) => <li key={n} className="flex gap-3 text-[15px] text-slate-600 dark:text-slate-300"><MkIcon name="target" className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A54C]" />{n}</li>)}
-                  </ul>
-                </Reveal>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {list.map((p, i) => (
-                    <Reveal key={p.slug} delay={i * 70}>
-                      <Link to={`/services#${p.slug}`} className={`mk-lift flex h-full flex-col rounded-3xl border border-slate-200/80 bg-white p-6 dark:border-white/10 dark:bg-[#0C1630] ${p.status === STATUS.SOON ? 'opacity-80' : ''}`}>
-                        <div className="flex items-center justify-between"><MkIcon name={p.icon} className="h-6 w-6 text-[#2F5BEA] dark:text-[#8FB0FF]" /><StatusBadge status={p.status} /></div>
-                        <h3 className="mt-5 font-semibold text-[#0B1B3F] dark:text-white">{p.name}</h3>
-                        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{p.tagline}</p>
-                      </Link>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <PageHero eyebrow="Industries" title="Built around how" accent="your industry works"
+        subtitle={`One secure core, ${INDUSTRIES.length} industries and ${PLATFORM_COUNT} billing platforms. Each shows its real status: Live, In development or Coming soon.`} />
+      <IndustryNav items={INDUSTRIES} />
+      {INDUSTRIES.map((ind, idx) => (
+        <Fragment key={ind.key}>
+          {ind.roadmap && (
+            <div id="coming-next" className={`${mk.container} border-t border-[#DDE2EA] pt-20 sm:pt-28 dark:border-white/10`}>
+              <SectionHeading eyebrow="Coming next" title="More industries" accent="on the roadmap" subtitle="Billing platforms we plan to build on the same secure core. They are not available yet, and each is marked Coming soon until it launches." />
+            </div>
+          )}
+          <IndustrySection ind={ind} idx={idx} />
+        </Fragment>
+      ))}
       <CtaBanner />
     </>
   );

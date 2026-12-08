@@ -35,6 +35,8 @@ export function TicketCard({
   onRush,
   onPrint,
   onRecall,
+  onRemake,
+  onRecipe,
   history,
 }) {
   const elapsed = ticket.elapsedSeconds + (history ? 0 : drift);
@@ -42,9 +44,14 @@ export function TicketCard({
     ? "green"
     : timerTone(elapsed, ticket.targetSeconds, warnPercent);
   const items = ticket.items;
+  // Counter service (coffee shop): the call number and name lead the ticket ("CALL 27 · Sam" → "#27 Sam").
+  const callNote = (Array.isArray(ticket.notes) ? ticket.notes : []).find((n) => String(n).startsWith("CALL "));
+  const notes = (Array.isArray(ticket.notes) ? ticket.notes : []).filter((n) => n !== callNote);
   const title = ticket.tableName
     ? `Table ${ticket.tableName}`
-    : `${ticket.orderType.replace("_", " ")}${ticket.orderNumber ? ` · ${ticket.orderNumber}` : ""}`;
+    : callNote
+      ? `#${callNote.slice(5).replace(" · ", " ")}`
+      : `${ticket.orderType.replace("_", " ")}${ticket.orderNumber ? ` · ${ticket.orderNumber}` : ""}`;
   const isRush = ticket.priority === "RUSH";
 
   return (
@@ -135,9 +142,9 @@ export function TicketCard({
         })}
       </ul>
 
-      {Array.isArray(ticket.notes) && ticket.notes.length > 0 && (
+      {notes.length > 0 && (
         <p className="mt-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 dark:bg-slate-700/60 dark:text-slate-200">
-          {ticket.notes.join(" · ")}
+          {notes.join(" · ")}
         </p>
       )}
 
@@ -172,6 +179,24 @@ export function TicketCard({
               Recall
             </button>
           )}
+        {onRemake && ticket.status !== "CANCELLED" && ticket.status !== "NEW" && (
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() => onRemake(ticket)}
+          >
+            Remake
+          </button>
+        )}
+        {onRecipe && (
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() => onRecipe(ticket)}
+          >
+            Recipe
+          </button>
+        )}
         <button
           type="button"
           className={`${btnGhost} ml-auto`}

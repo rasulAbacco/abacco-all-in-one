@@ -3,6 +3,7 @@ import { BusinessRuleError, NotFoundError } from '../../../shared/errors/index.j
 import { emitEvent } from '../../../shared/events/outbox.js';
 import { nextNumber } from '../../../shared/utils/numbers.js';
 import { writeAudit } from '../../../core/audit/audit.service.js';
+import { recipeCards } from '../recipes/recipes.service.js';
 import { kitchenRepository as repo } from './kitchen.repository.js';
 
 /** Ticket lifecycle (KOT/KDS). RECALLED moves a bumped ticket back onto the screen. */
@@ -49,6 +50,41 @@ function selfOrderNote(order) {
   return [[so.source === 'qr' ? 'TABLE QR' : 'KIOSK', order.customerName, so.tent ? `Tent ${so.tent}` : null].filter(Boolean).join(' · ')];
 }
 
+/** Counter service: the call number and name on the ticket, e.g. "CALL 27 · Sam" (barista calls it out). */
+export function calloutNote(order) {
+  const c = order.meta?.callout;
+  return c?.number ? [[`CALL ${c.number}`, c.name].filter(Boolean).join(' · ')] : [];
+}
+
+/**
+ * Kitchen progress per order with times, for counter pickup boards and speed of service:
+ * Map<orderId, { stage, firstAt, readyAt, servedAt }> (stage as in kitchenStatusForOrders; readyAt once every live ticket is ready).
+ */
+export async function kitchenTimesForOrders(tx, ctx, orderIds) {
+  if (!orderIds.length) return new Map();
+  const tickets = await tx.foodKdsTicket.findMany({ where: { businessId: ctx.businessId, orderId: { in: orderIds }, status: { in: STAGES } }, select: { orderId: true, status: true, createdAt: true, readyAt: true, servedAt: true } });
+  const by = new Map();
+  for (const t of tickets) {
+    const row = by.get(t.orderId) || { least: Infinity, firstAt: t.createdAt, readyAt: null, servedAt: null, allReady: true, allServed: true };
+    row.least = Math.min(row.least, STAGES.indexOf(t.status));
+    if (t.createdAt < row.firstAt) row.firstAt = t.createdAt;
+    if (!t.readyAt) row.allReady = false; else if (!row.readyAt || t.readyAt > row.readyAt) row.readyAt = t.readyAt;
+    if (!t.servedAt) row.allServed = false; else if (!row.servedAt || t.servedAt > row.servedAt) row.servedAt = t.servedAt;
+    by.set(t.orderId, row);
+  }
+  return new Map([...by].map(([id, r]) => [id, { stage: STAGE_KEY[STAGES[r.least]], firstAt: r.firstAt, readyAt: r.allReady ? r.readyAt : null, servedAt: r.allServed ? r.servedAt : null }]));
+}
+
+/** Public helper: the kind of station each line is made at ('barista', 'kitchen', 'bar', …), using the same routing as tickets. */
+export async function stationKindsForLines(tx, ctx, lines) {
+  const productIds = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
+  const products = new Map((await repo.productsForTickets(tx, ctx, productIds)).map((p) => [p.id, p]));
+  const stations = await repo.stations(tx, ctx, { activeOnly: true });
+  const routes = new Map((await repo.routes(tx, ctx)).map((r) => [r.categoryId, r.stationId]));
+  const kinds = new Map(stations.map((st) => [st.id, st.kind]));
+  return new Map(lines.map((l) => [l.id, { kind: kinds.get(routeLine(l, products.get(l.productId), { stations, routes })) || null, productKind: products.get(l.productId)?.kind || null }]));
+}
+
 export async function createTicketsForLines(tx, ctx, order, lines) {
   const productIds = lines.map((l) => l.productId).filter(Boolean);
   const products = new Map((await repo.productsForTickets(tx, ctx, productIds)).map((p) => [p.id, p]));
@@ -72,7 +108,7 @@ export async function createTicketsForLines(tx, ctx, order, lines) {
     const t = await tx.foodKdsTicket.create({
       data: {
         accountId: ctx.accountId, businessId: ctx.businessId, number, orderId: order.id, orderNumber: order.number, orderType: order.orderType, tableName: table?.name ?? null, stationId, round,
-        course: courses.length === 1 ? courses[0] : null, notes: [...selfOrderNote(order), ...(order.notes ? [order.notes] : [])], createdById: ctx.userId,
+        course: courses.length === 1 ? courses[0] : null, notes: [...calloutNote(order), ...selfOrderNote(order), ...(order.notes ? [order.notes] : [])], createdById: ctx.userId,
         items: { create: items.map((l) => ({ accountId: ctx.accountId, businessId: ctx.businessId, orderLineId: l.id, name: products.get(l.productId)?.kitchenName || l.name, quantity: l.quantity, modifiers: (l.modifiers || []).map((m) => m.name), notes: l.notes, allergens: products.get(l.productId)?.attributes?.allergens || [], seat: l.seat ?? null, course: l.course ?? null })) },
       },
       include: { items: true },
@@ -296,6 +332,44 @@ export const kitchenService = {
     await emitEvent(tx, ctx, 'kds.ticket.updated', { ticketId: id, priority });
     return { data: out };
   }),
+  /**
+   * Remake (barista / kitchen): the drink was wrong or spilled. A new ticket for the same station with the chosen
+   * items (default: every live item), marked RUSH and "REMAKE of KOT-… · reason", goes to the top of the screen.
+   * The bill does not change; the remake is audited and shows in the café report.
+   */
+  remake: (ctx, id, { itemIds, reason }) => withTenant(ctx, async (tx) => {
+    const t = await repo.ticket(tx, ctx, id);
+    if (!t) throw new NotFoundError('Ticket');
+    if (t.status === 'CANCELLED') throw new BusinessRuleError('A cancelled ticket cannot be remade.', 'TICKET_CANCELLED');
+    const items = t.items.filter((i) => i.status !== 'CANCELLED' && (!itemIds?.length || itemIds.includes(i.id)));
+    if (!items.length) throw new BusinessRuleError('Choose an item to remake.', 'NOTHING_TO_REMAKE');
+    const number = await nextNumber(tx, ctx.businessId, 'kot', 'KOT', 5);
+    const round = (await tx.foodKdsTicket.count({ where: { businessId: ctx.businessId, orderId: t.orderId } })) + 1;
+    const copy = await tx.foodKdsTicket.create({
+      data: {
+        accountId: ctx.accountId, businessId: ctx.businessId, number, orderId: t.orderId, orderNumber: t.orderNumber, orderType: t.orderType, tableName: t.tableName,
+        stationId: t.stationId, priority: 'RUSH', round, course: t.course, createdById: ctx.userId,
+        notes: [...(t.notes || []).filter((n) => String(n).startsWith('CALL ')), `REMAKE of ${t.number}${reason ? ` · ${reason}` : ''}`],
+        items: { create: items.map((i) => ({ accountId: ctx.accountId, businessId: ctx.businessId, orderLineId: i.orderLineId, name: i.name, quantity: i.quantity, modifiers: i.modifiers, notes: i.notes, allergens: i.allergens, seat: i.seat, course: i.course })) },
+      },
+      include: { items: true },
+    });
+    await writeAudit(tx, ctx, 'kds.ticket.remade', { entity: 'kds_ticket', entityId: t.id, meta: { number: t.number, remake: number, reason: reason || null, items: items.map((i) => `${Number(i.quantity)}× ${i.name}`) } });
+    await emitEvent(tx, ctx, 'kds.ticket.created', { ticketId: copy.id, stationId: copy.stationId, orderId: t.orderId, number, tableName: t.tableName, remakeOf: t.number });
+    const stations = new Map((await repo.stations(tx, ctx)).map((s) => [s.id, s]));
+    return { data: decorate(copy, stations) };
+  }),
+
+  /** Recipe on screen: how to make each item on the ticket (size-specific recipe first). */
+  recipes: (ctx, id) => withTenant(ctx, async (tx) => {
+    const t = await repo.ticket(tx, ctx, id);
+    if (!t) throw new NotFoundError('Ticket');
+    const lines = await tx.orderLine.findMany({ where: { businessId: ctx.businessId, id: { in: t.items.map((i) => i.orderLineId) } }, select: { id: true, productId: true, variantId: true } });
+    const byLine = new Map(lines.map((l) => [l.id, l]));
+    const cards = await recipeCards(tx, ctx, t.items.map((i) => ({ key: i.id, productId: byLine.get(i.orderLineId)?.productId, variantId: byLine.get(i.orderLineId)?.variantId })));
+    return { data: t.items.map((i) => ({ itemId: i.id, name: i.name, modifiers: i.modifiers, recipe: cards.get(i.id) || null })) };
+  }),
+
   /** Printable KOT (the Bridge turns this into ESC/POS). Marks the ticket printed. */
   print: (ctx, id) => withTenant(ctx, async (tx) => {
     const t = await repo.ticket(tx, ctx, id);

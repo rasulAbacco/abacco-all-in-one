@@ -11,6 +11,7 @@ import { ResourcePage } from './pages/back-office/ResourcePage.jsx';
 import { RESOURCES } from './pages/back-office/resources.js';
 import { QueryProvider, TenantCacheGuard } from './app/providers/QueryProvider.jsx';
 import { restaurantRoutes } from './engines/food/platforms/restaurant/index.js';
+import { coffeeShopRoutes } from './engines/food/platforms/coffee-shop/index.js';
 import { businessesRoutes } from './core/businesses/index.js';
 import { subscriptionsRoutes } from './core/subscriptions/index.js';
 import { catalogRoutes } from './core/catalog/index.js';
@@ -60,8 +61,11 @@ const RESOURCE_ROUTES = {
 
 /** Food-engine screens (lazy chunks): full-screen tills / kitchen boards, and back-office pages inside the shell. */
 const FOOD_POS = restaurantRoutes.find((r) => r.path === '/pos').element;
-const FOOD_FULL = restaurantRoutes.filter((r) => r.layout === 'full' && r.path !== '/pos');
-const FOOD_SHELL = restaurantRoutes.filter((r) => r.layout === 'shell');
+/** Counter-service till (Coffee shop: pay first, call numbers, stamp card), for platforms whose config has counterService. */
+const COUNTER_POS = coffeeShopRoutes.find((r) => r.path === '/pos').element;
+const FOOD_ROUTES = [...restaurantRoutes, ...coffeeShopRoutes.filter((r) => r.path !== '/pos')];
+const FOOD_FULL = FOOD_ROUTES.filter((r) => r.layout === 'full' && r.path !== '/pos');
+const FOOD_SHELL = FOOD_ROUTES.filter((r) => r.layout === 'shell');
 /** Core screens a food business sees as an engine screen instead (Products → menu cards grouped by category). */
 const FOOD_REPLACES = Object.fromEntries(FOOD_SHELL.filter((r) => r.replaces).map((r) => [r.replaces, r.element]));
 /** Core screens inside the shell: add business (owner), plan & billing, Stripe return page, categories, inventory, suppliers, purchase orders. */
@@ -92,6 +96,7 @@ function Pos() {
   const { ent } = useAuth();
   const mode = ent.typeConfig?.posMode;
   if (mode === 'retail') return <RetailPos />;
+  if (mode === 'counter' && ent.typeConfig?.counterService) return COUNTER_POS;
   if (mode === 'restaurant' || mode === 'counter') return FOOD_POS;
   return <Navigate to="/dashboard" replace />;
 }

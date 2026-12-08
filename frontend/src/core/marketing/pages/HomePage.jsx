@@ -1,57 +1,110 @@
 import { Link } from 'react-router-dom';
-import { DashboardMockup } from '../components/DashboardMockup.jsx';
+import { BillingDashboard } from '../components/mockups/BillingDashboard.jsx';
+import { SupermarketMockup } from '../components/mockups/ProductMockups.jsx';
 import { MkIcon } from '../components/MkIcon.jsx';
-import { PlatformCard } from '../components/PlatformCard.jsx';
 import { Reveal } from '../components/Reveal.jsx';
 import { SectionHeading } from '../components/SectionHeading.jsx';
 import { CtaBanner } from '../components/CtaBanner.jsx';
-import { mk } from '../components/ui.js';
-import { ENGINE_COPY, ENGINE_ORDER, PLATFORMS, STATUS, engineStatus, platformsByEngine, platformsByStatus } from '../data/platforms.js';
-import { FEATURE_GROUPS, PILLARS } from '../data/features.js';
+import { Stage3D } from '../components/Stage3D.jsx';
+import { ProductTour } from '../components/ProductTour.jsx';
+import { IndustryTile } from '../components/IndustryTiles.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { mk } from '../components/ui.js';
+import { ENGINE_ORDER, PLATFORMS, STATUS, platformsByStatus } from '../data/platforms.js';
+import { PILLARS } from '../data/features.js';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 
+/** "A", "A & B", "A, B & C" */
+const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`);
+
 const STEPS = [
-  { n: '01', title: 'Pick your business type', text: 'Choose your platform and Abacco switches on the screens, modules and roles made for it.' },
-  { n: '02', title: 'Add your products and team', text: 'Import your catalogue, set taxes and invite staff with the right permissions.' },
+  { n: '01', title: 'Pick your business type', text: 'Abacco switches on the screens, modules and roles made for it.' },
+  { n: '02', title: 'Add products and team', text: 'Import your catalogue, set taxes and invite staff with the right permissions.' },
   { n: '03', title: 'Start selling', text: 'Open the till on any device. Sales, stock and reports update live, even offline.' },
 ];
 
 export function HomePage() {
-  usePageMeta(null, 'Abacco All-in-One: POS, billing, inventory and business management for restaurants, supermarkets and more. One platform, built to work offline.');
+  usePageMeta(null, 'Abacco All-in-One Billing: POS, billing, inventory and business management for restaurants, supermarkets and more. One platform, built to work offline.');
   const live = platformsByStatus(STATUS.LIVE);
   return (
     <>
       {/* Hero */}
-      <section className="mk-hero-bg relative overflow-hidden pt-32 pb-24 sm:pt-40 lg:pb-32">
-        <div className={`${mk.container} relative grid items-center gap-16 lg:grid-cols-[1.02fr_1fr]`}>
+      <section className="relative overflow-hidden pt-28 pb-24 sm:pt-36 lg:pb-32">
+        <div className="mk-aurora" /><div className="mk-gridbg" />
+        <div className={`${mk.container} relative grid items-center gap-16 lg:grid-cols-[minmax(0,.92fr)_minmax(0,1.08fr)]`}>
           <Reveal>
-            <span className={mk.eyebrow}><span className="h-1.5 w-1.5 rounded-full bg-emerald-500 mk-pulse" />{live.map((p) => p.name).join(' & ')} now live</span>
-            <h1 className={`${mk.h1} mt-7`}>The all-in-one platform to <span className={mk.serif}>run your business</span></h1>
-            <p className={`${mk.lead} mt-6 max-w-xl`}>Point of sale, billing, inventory, customers, staff and reports in one secure system, built for {PLATFORMS.length} types of business and designed to keep selling even when the internet doesn't.</p>
+            <Link to="/services" className="inline-flex items-center gap-2 rounded-full border border-[#DDE2EA] bg-white/80 py-1 pr-3 pl-1 text-xs font-medium text-slate-600 backdrop-blur transition hover:border-[#A9B4C6] dark:border-white/10 dark:bg-white/[.04] dark:text-slate-300">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">Live</span>{listNames(live.map((p) => p.name))} are ready today<MkIcon name="arrow" className="h-3.5 w-3.5" />
+            </Link>
+            <h1 className={`${mk.h1} mt-7`}>Billing and operations for <span className={mk.accent}>every industry</span></h1>
+            <p className={`${mk.lead} mt-6 max-w-xl`}>Point of sale, invoices, payments, stock, customers, staff and reports in one secure platform. Built for {PLATFORMS.length} types of business, and designed to keep selling when the internet doesn't.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link to="/register" className={mk.btnPrimary}>Start 14-day free trial <MkIcon name="arrow" className="h-4 w-4" /></Link>
               <Link to="/services" className={mk.btnGhost}>Explore platforms</Link>
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-slate-200/80 pt-8 dark:border-white/10">
+            <div className="mk-silver-line mt-12 max-w-lg" />
+            <dl className="mt-6 grid max-w-lg grid-cols-3 gap-6">
               {[[String(PLATFORMS.length), 'Business platforms'], [String(ENGINE_ORDER.length), 'Industry engines'], ['24/7', 'Expert support']].map(([v, l]) => (
-                <div key={l}><dt className="sr-only">{l}</dt><dd className="text-3xl font-semibold tracking-tight text-[#0B1B3F] dark:text-white">{v}</dd><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{l}</p></div>
+                <div key={l}><dt className="sr-only">{l}</dt><dd className="text-3xl font-semibold tracking-tight text-[#0A1A3F] dark:text-white">{v}</dd><p className="mt-1 text-xs text-slate-500 dark:text-[#8B95A9]">{l}</p></div>
               ))}
             </dl>
           </Reveal>
-          <Reveal delay={150} className="relative py-10 lg:py-0"><DashboardMockup /></Reveal>
+          <Reveal delay={150} variant="scale" className="py-10 lg:py-0">
+            <Stage3D label="Abacco billing dashboard with invoice, payment and analytics cards (illustration with sample data)" parallax={0.04} max={7}>
+              <BillingDashboard />
+            </Stage3D>
+          </Reveal>
         </div>
       </section>
 
-      {/* Pillars */}
+      {/* Industries (logo colours) */}
+      <section className="relative border-y border-[#E6EAF0] bg-[#F6F7FA] py-16 dark:border-white/[.06] dark:bg-[#0A101E]">
+        <div className={mk.container}>
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <div><p className={mk.eyebrow}><span className="h-px w-5 bg-current opacity-60" />All industries. One platform.</p><h2 className="mt-3 text-2xl font-semibold tracking-tight text-[#0A1A3F] sm:text-3xl dark:text-white">Four industry engines on one shared core</h2></div>
+            <Link to="/industries" className={mk.link}>Explore industries <MkIcon name="arrow" className="h-4 w-4" /></Link>
+          </Reveal>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {ENGINE_ORDER.map((e, i) => <Reveal key={e} delay={i * 80}><IndustryTile engine={e} /></Reveal>)}
+          </div>
+        </div>
+      </section>
+
+      {/* Product tour */}
       <section className={mk.section}>
         <div className={mk.container}>
-          <SectionHeading eyebrow="Why Abacco" title="Everything a modern business needs," accent="in one place" subtitle="One shared core, four industry engines and the screens your team needs, from the first sale of the day to closing the till." />
-          <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <SectionHeading eyebrow="Product tour" title="One system from the counter" accent="to the back office" subtitle="Click through the screens your team uses every day." />
+          <div className="mt-16"><ProductTour /></div>
+        </div>
+      </section>
+
+      {/* Supermarket spotlight */}
+      <section className={`${mk.sectionAlt} overflow-hidden`}>
+        <div className={`${mk.container} grid items-center gap-14 lg:grid-cols-2`}>
+          <Reveal variant="scale" className="order-2 px-4 py-6 lg:order-1">
+            <Stage3D variant="mk-tilt-soft" label="Supermarket lane with scanned items, scale and promotion (illustration with sample data)"><SupermarketMockup /></Stage3D>
+          </Reveal>
+          <Reveal className="order-1 lg:order-2">
+            <StatusBadge status="live" />
+            <h2 className={`${mk.h2} mt-5`}>Fast lanes for <span className={mk.accent}>busy stores</span></h2>
+            <p className={`${mk.lead} mt-5`}>Scan, weigh and pay in seconds. Promotions apply themselves, held bills wait safely, and stock updates as you sell.</p>
+            <ul className="mt-7 grid gap-3 sm:grid-cols-2">
+              {['Barcode and price-embedded scale labels', 'Hold, resume, returns and exchanges', 'Promotions, coupons and member prices', 'Multi-branch stock and prices'].map((x) => <li key={x} className="flex gap-2.5 text-[15px] text-slate-600 dark:text-[#A3ADC2]"><MkIcon name="check" className={mk.check} />{x}</li>)}
+            </ul>
+            <Link to="/services#supermarket" className={`${mk.btnGhost} mt-9`}>See the Supermarket platform <MkIcon name="arrow" className="h-4 w-4" /></Link>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Pillars: one bento-style grid instead of repeated equal cards */}
+      <section className={mk.section}>
+        <div className={mk.container}>
+          <SectionHeading eyebrow="Why Abacco" title="Engineered for the way" accent="real businesses run" />
+          <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {PILLARS.map((p, i) => (
-              <Reveal key={p.title} delay={i * 70} className={`${mk.card} mk-lift`}>
-                <span className={mk.iconTile}><MkIcon name={p.icon} /></span>
-                <h3 className="mt-6 text-lg font-semibold text-[#0B1B3F] dark:text-white">{p.title}</h3>
+              <Reveal key={p.title} delay={(i % 3) * 70} className={`${mk.card} mk-lift ${[0, 3, 4].includes(i) ? 'lg:col-span-2' : ''}`}>
+                <span className={mk.iconTile}><MkIcon name={p.icon} className="h-[18px] w-[18px]" /></span>
+                <h3 className={`${mk.h3} mt-5`}>{p.title}</h3>
                 <p className={`${mk.body} mt-2`}>{p.text}</p>
               </Reveal>
             ))}
@@ -59,59 +112,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Live platforms */}
+      {/* Steps */}
       <section className={mk.sectionAlt}>
         <div className={mk.container}>
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <SectionHeading center={false} eyebrow="Platforms" title="Ready today," accent="more on the way" subtitle="Our live platforms are tested end to end. The rest are being built on the same engines and will launch one by one." />
-            <Reveal><Link to="/services" className={mk.btnGhost}>See all {PLATFORMS.length} platforms <MkIcon name="arrow" className="h-4 w-4" /></Link></Reveal>
-          </div>
-          <div className="mt-14 grid gap-6 lg:grid-cols-2">
-            {live.map((p, i) => <Reveal key={p.slug} delay={i * 100}><PlatformCard platform={p} /></Reveal>)}
-          </div>
-          <Reveal className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {ENGINE_ORDER.map((e) => (
-              <Link key={e} to={`/industries#${e}`} className="mk-lift flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0C1630]">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#13307A]/[.07] text-[#13307A] dark:bg-white/5 dark:text-[#9DB6FF]"><MkIcon name={ENGINE_COPY[e].icon} /></span>
-                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0B1B3F] dark:text-white">{ENGINE_COPY[e].title}</span><span className="text-xs text-slate-500 dark:text-slate-400">{platformsByEngine(e).length} platforms</span></span>
-                <StatusBadge status={engineStatus(e)} />
-              </Link>
-            ))}
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Features preview */}
-      <section className={mk.section}>
-        <div className={mk.container}>
-          <SectionHeading eyebrow="Features" title="Built for the counter," accent="the kitchen and the back office" />
-          <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURE_GROUPS.map((g, i) => (
-              <Reveal key={g.title} delay={(i % 4) * 70} className="mk-lift group rounded-3xl border border-slate-200/80 p-6 transition hover:border-[#2F5BEA]/30 hover:bg-[#F5F7FC] dark:border-white/10 dark:hover:bg-white/[.03]">
-                <MkIcon name={g.icon} className="h-6 w-6 text-[#2F5BEA] dark:text-[#8FB0FF]" />
-                <h3 className="mt-4 font-semibold text-[#0B1B3F] dark:text-white">{g.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{g.text}</p>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal className="mt-10 text-center"><Link to="/features" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#13307A] dark:text-[#9DB6FF]">See every feature <MkIcon name="arrow" className="h-4 w-4" /></Link></Reveal>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className={mk.sectionAlt}>
-        <div className={mk.container}>
-          <SectionHeading eyebrow="Get started" title="Up and running" accent="in an afternoon" />
-          <div className="mt-16 grid gap-6 md:grid-cols-3">
+          <SectionHeading eyebrow="Get started" title="Up and running" accent="in three steps" />
+          <ol className="relative mt-14 grid gap-8 md:grid-cols-3">
+            <div className="mk-silver-line absolute top-5 right-[16%] left-[16%] hidden md:block" />
             {STEPS.map((s, i) => (
-              <Reveal key={s.n} delay={i * 100} className={`${mk.card} relative overflow-hidden`}>
-                <span className="absolute -top-4 -right-2 text-8xl font-semibold text-[#13307A]/[.05] dark:text-white/[.04]">{s.n}</span>
-                <span className="text-sm font-semibold text-[#2F5BEA] dark:text-[#8FB0FF]">Step {s.n}</span>
-                <h3 className="mt-3 text-lg font-semibold text-[#0B1B3F] dark:text-white">{s.title}</h3>
-                <p className={`${mk.body} mt-2`}>{s.text}</p>
+              <Reveal as="li" key={s.n} delay={i * 110} className="relative text-center">
+                <span className="relative mx-auto grid h-10 w-10 place-items-center rounded-full border border-[#C5CCD8] bg-white text-sm font-semibold text-[#13307A] shadow-sm dark:border-white/15 dark:bg-[#0E1628] dark:text-white">{s.n}</span>
+                <h3 className={`${mk.h3} mt-5`}>{s.title}</h3>
+                <p className={`${mk.body} mx-auto mt-2 max-w-xs`}>{s.text}</p>
               </Reveal>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 

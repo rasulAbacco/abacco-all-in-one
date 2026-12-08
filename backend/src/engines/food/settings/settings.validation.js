@@ -13,6 +13,12 @@ export const foodSettingsBody = z.object({
   dayparts: z.array(daypartSchema).min(1).max(8).optional(),
   tipPool: z.object({ poolPercent: z.number().min(0).max(100), basis: z.enum(['hours', 'equal']), positions: z.array(z.string().trim().min(1).max(40)).max(30) }).partial().optional(),
   reservation: z.object({ defaultDurationMin: z.number().int().min(15).max(600), depositPerGuestCents: z.number().int().min(0).max(1e7), largePartySize: z.number().int().min(1).max(200) }).partial().optional(),
+  // Counter service (coffee shop): stamp card, tip prompt choices, cup labels printed after each sale.
+  counter: z.object({
+    stampsEnabled: z.boolean(), stampsRequired: z.number().int().min(2).max(50),
+    stampCategoryIds: z.array(z.string().uuid()).max(100),
+    tipPercents: z.array(z.number().min(0).max(50)).max(4), autoPrintLabels: z.boolean(),
+  }).partial().strict().optional(),
   kiosk: z.object({
     enabled: z.boolean(), qrEnabled: z.boolean(),
     welcomeTitle: z.string().trim().min(1).max(60), welcomeSubtitle: z.string().trim().max(120),

@@ -3,7 +3,9 @@ import {
   LuCoffee, LuCreditCard, LuDatabase, LuDumbbell, LuGitBranch, LuGlobe, LuHammer, LuHeadphones, LuHeartHandshake, LuHeartPulse, LuHospital,
   LuHotel, LuLayers, LuLayoutDashboard, LuLifeBuoy, LuLock, LuMail, LuMapPin, LuMenu, LuMessageCircle, LuMonitor, LuMoon, LuPackage, LuPhone,
   LuPrinter, LuReceipt, LuRefreshCw, LuRocket, LuScanBarcode, LuShieldCheck, LuShoppingCart, LuSmartphone, LuSmile, LuSparkles, LuStar,
-  LuStethoscope, LuStore, LuSun, LuTarget, LuEye, LuEyeOff, LuTimer, LuTrendingUp, LuUserCog, LuUsers, LuUtensils, LuWallet, LuWifiOff, LuWine, LuX, LuZap, LuCarrot,
+  LuSearch, LuStethoscope, LuStore, LuSun, LuTarget, LuEye, LuEyeOff, LuTimer, LuTrendingUp, LuUserCog, LuUsers, LuUtensils, LuWallet, LuWifiOff, LuWine, LuX, LuZap, LuCarrot,
+  LuTruck, LuBus, LuRoute, LuBox, LuFactory, LuWarehouse, LuPackageCheck, LuBike, LuTreePalm, LuBedDouble, LuHardHat, LuForklift,
+  LuWrench, LuBriefcase, LuGraduationCap, LuCar, LuSprout, LuScissors, LuPartyPopper, LuShoppingBag,
 } from 'react-icons/lu';
 
 /** Marketing-site icon set (Lucide via react-icons, already a dependency). Names are used by the data files. */
@@ -16,7 +18,10 @@ const ICONS = {
   dashboard: LuLayoutDashboard, clock: LuClock, printer: LuPrinter, cloud: LuCloud, database: LuDatabase, code: LuCode, globe: LuGlobe,
   bell: LuBell, trend: LuTrendingUp, receipt: LuReceipt, card: LuCreditCard, lock: LuLock, book: LuBookOpen, chat: LuMessageCircle,
   help: LuLifeBuoy, rocket: LuRocket, award: LuAward, target: LuTarget, handshake: LuHeartHandshake, building: LuBuilding2, store: LuStore,
-  barcode: LuScanBarcode, eye: LuEye, eyeOff: LuEyeOff, timer: LuTimer, sync: LuRefreshCw, star: LuStar, phoneDevice: LuSmartphone, health: LuHeartPulse,
+  search: LuSearch, barcode: LuScanBarcode, eye: LuEye, eyeOff: LuEyeOff, timer: LuTimer, sync: LuRefreshCw, star: LuStar, phoneDevice: LuSmartphone, health: LuHeartPulse,
+  truck: LuTruck, bus: LuBus, route: LuRoute, box: LuBox, factory: LuFactory, warehouse: LuWarehouse, parcel: LuPackageCheck, bike: LuBike,
+  resort: LuTreePalm, bed: LuBedDouble, hardhat: LuHardHat, forklift: LuForklift,
+  wrench: LuWrench, briefcase: LuBriefcase, education: LuGraduationCap, car: LuCar, sprout: LuSprout, scissors: LuScissors, party: LuPartyPopper, bag: LuShoppingBag,
 };
 
 export function MkIcon({ name, className = 'h-5 w-5', ...props }) {

@@ -16,7 +16,7 @@ export function ModifierModal({ product, currency, onClose, onAdd }) {
   });
   const valid = groups.every((g) => (chosen[g.id]?.length || 0) >= (g.minSelect || 0));
   return (
-    <Modal open title={`${product.name}${groups.length ? ' · add-ons' : ''}`} onClose={onClose} footer={<Button disabled={!valid} onClick={() => onAdd(Object.values(chosen).flat(), variant)}>Add to order</Button>}>
+    <Modal open title={`${product.name}${groups.length ? (product.kind === 'BUNDLE' ? ' · choose' : ' · add-ons') : ''}`} onClose={onClose} footer={<Button disabled={!valid} onClick={() => onAdd(Object.values(chosen).flat(), variant)}>Add to order</Button>}>
       {variants.length > 0 && (
         <fieldset className="mb-3">
           <legend className="mb-1 text-sm font-medium">Size</legend>

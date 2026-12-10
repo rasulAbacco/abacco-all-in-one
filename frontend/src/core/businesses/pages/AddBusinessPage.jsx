@@ -23,7 +23,7 @@ export function AddBusinessPage() {
   const catalog = useBusinessCatalog();
   const create = useCreateBusiness();
   const navigate = useNavigate();
-  const form = useForm({ resolver: zodResolver(addBusinessSchema), defaultValues: { type: '', planKey: 'trial', interval: 'MONTHLY', name: '', email: '', phone: '', timezone: browserTimezone() } });
+  const form = useForm({ resolver: zodResolver(addBusinessSchema), defaultValues: { type: '', planKey: 'trial', interval: 'MONTHLY', name: '', email: '', phone: '', timezone: browserTimezone(), sampleData: true } });
   const [step, setStep] = useState('form'); // form → working → done
   const [outcome, setOutcome] = useState(null);
   const [error, setError] = useState(null);
@@ -114,6 +114,13 @@ export function AddBusinessPage() {
             <Field form={form} name="phone" label="Phone (optional)" />
             <Field form={form} name="timezone" label="Time zone" hint="Detected from this device. Used for reports and opening hours." />
           </div>
+          <label className="mt-4 flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 rounded" {...form.register('sampleData')} />
+            <span>
+              <span className="font-medium text-slate-800 dark:text-slate-100">Start with a sample {platform.engine === 'food' ? 'menu' : 'product list'}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">50+ ready-made items with categories, prices and extras, so you can try the till straight away. Edit or delete them any time.</span>
+            </span>
+          </label>
         </Card>
       )}
 

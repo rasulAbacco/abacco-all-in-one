@@ -2,6 +2,8 @@
  * Lifecycle hooks so engines extend sales without core importing engines:
  *  beforeCreate(tx, ctx, input)            — validate (e.g. liquor licence, table state)
  *  afterCreate(tx, ctx, order, input)      — e.g. occupy table
+ *  priceLines(tx, ctx, order, builtLines)  — engine price rules on new lines before they are saved (e.g. happy hour):
+ *                                            may lower unitPriceCents and set priceNote + regularPriceCents
  *  afterLinesAdded(tx, ctx, order, lines, input) — e.g. kitchen tickets
  *  stockLines(tx, ctx, line) → [{productId, quantity}] | null — recipe explosion (null = deduct the product itself)
  *  afterSend(tx, ctx, order, lines)        — kitchen tickets (KOT)
@@ -11,7 +13,7 @@
  *  afterSplit(tx, ctx, source, child, lineIds) — lines moved to a new bill (e.g. kitchen tickets follow them)
  *  afterVoid(tx, ctx, order)               — order includes its lines as they were before the void
  */
-const hooks = { beforeCreate: [], afterCreate: [], afterLinesAdded: [], afterSend: [], afterLineVoid: [], stockLines: [], afterPaid: [], afterVoid: [], afterMerge: [], afterSplit: [] };
+const hooks = { beforeCreate: [], afterCreate: [], priceLines: [], afterLinesAdded: [], afterSend: [], afterLineVoid: [], stockLines: [], afterPaid: [], afterVoid: [], afterMerge: [], afterSplit: [] };
 
 export function registerOrderHook(name, engine, fn) {
   hooks[name].push({ engine, fn });

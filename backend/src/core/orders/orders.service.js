@@ -36,6 +36,7 @@ export function assertCouponCounts(order) {
 /** Inserts priced lines (no totals yet — call repriceOrder after). */
 export async function insertLines(tx, ctx, order, inputLines, { send = false } = {}) {
   const built = await buildLines(tx, ctx, inputLines);
+  await runOrderHooks('priceLines', ctx, tx, ctx, order, built);
   const now = new Date();
   const created = [];
   for (const l of built) {

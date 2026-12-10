@@ -7,8 +7,9 @@
  *   npm run seed:catalog     -- --platform all --all       (every business of every supported platform)
  *   npm run seed:catalog     -- --platform restaurant      (no target: lists the businesses you can pick)
  *
- * Options: --business <id>[,<id>...]  --account <accountId>  --all  --any-currency  --list
+ * Options: --business <id>[,<id>...]  --account <accountId>  --all  --list
  * Safe to run more than once (existing items are skipped). Uses MIGRATION_MAIN_URL (privileged role).
+ * Prices are rupees for INR businesses; other currencies get tidy local sample prices (see SAMPLE_PRICE_DIVISOR).
  */
 import { PrismaClient } from '../../../generated/main/index.js';
 import { seedCatalog, expandItems } from './catalog.seeder.js';
@@ -31,7 +32,7 @@ function parseArgs(argv) {
   return a;
 }
 
-const help = () => console.log(`Usage: npm run seed:catalog -- --platform <${Object.keys(PLATFORM_SEEDS).join('|')}|all> (--business <id> | --all) [--account <id>] [--any-currency]`);
+const help = () => console.log(`Usage: npm run seed:catalog -- --platform <${Object.keys(PLATFORM_SEEDS).join('|')}|all> (--business <id> | --all) [--account <id>]`);
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -49,7 +50,8 @@ async function main() {
         return tx.business.findMany({ where, select: { id: true, accountId: true, name: true, currency: true, type: true }, orderBy: { createdAt: 'asc' } });
       });
       const count = expandItems(data).length;
-      console.log(`\n${data.name}: ${count} items in the seed`);
+      const extras = (data.ingredients || []).length;
+      console.log(`\n${data.name}: ${count} items${extras ? ` and ${extras} ingredients` : ''} in the seed`);
       if (!args.business.length && !args.all || args.list) {
         if (!businesses.length) console.log('  No businesses of this type yet. Create one in the app first.');
         for (const b of businesses) console.log(`  ${b.id}  ${b.name} (${b.currency})`);
@@ -61,10 +63,6 @@ async function main() {
         for (const id of args.business) if (!found.has(id)) console.log(`  ! ${id}: not found or not a ${data.name} business, skipped`);
       }
       for (const b of businesses) {
-        if (b.currency !== 'INR' && !args.anyCurrency) {
-          console.log(`  - ${b.name} (${b.id}) uses ${b.currency}; seed prices are in INR. Skipped (pass --any-currency to load the same numbers anyway).`);
-          continue;
-        }
         await db.$transaction(async (tx) => {
           await tx.$executeRaw`SELECT set_config('app.rls_bypass', 'on', true)`;
           await seedCatalog(tx, b, data, { log: console.log });

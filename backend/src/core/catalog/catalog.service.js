@@ -31,6 +31,53 @@ async function writeVariants(tx, ctx, productId, variants) {
   for (const v of variants) await repo.createVariant(tx, ctx, productId, v);
 }
 
+/**
+ * Public API: create a product inside an existing transaction (validated input, same as POST /catalog/products).
+ * Used by engines that set up items together with their own records (e.g. Pub & bar pours with their recipes).
+ */
+export async function createProductTx(tx, ctx, input) {
+  const { variants, modifierGroupIds, bundleItems, openingStock, ...data } = input;
+  const p = await repo.createProduct(tx, ctx, { ...data, kind: bundleItems?.length ? 'BUNDLE' : data.kind, createdById: ctx.userId });
+  if (variants?.length) await writeVariants(tx, ctx, p.id, variants);
+  if (modifierGroupIds?.length) await repo.setProductModifierGroups(tx, ctx, p.id, modifierGroupIds);
+  if (bundleItems?.length) await repo.setBundleItems(tx, ctx, p.id, bundleItems);
+  if (openingStock) await applyStockMovement(tx, ctx, { productId: p.id, quantity: openingStock, type: 'OPENING', reason: 'Opening stock', unitCostCents: data.costCents, refType: 'product' });
+  await logChange(tx, ctx, 'product', p.id, 'insert', p);
+  await writeAudit(tx, ctx, 'catalog.product.created', { entity: 'product', entityId: p.id, after: { name: p.name, priceCents: p.priceCents } });
+  return repo.product(tx, ctx, p.id);
+}
+
+/** Public API: update a product inside an existing transaction (same rules as PATCH /catalog/products/:id). */
+export async function updateProductTx(tx, ctx, id, input) {
+  const { variants, modifierGroupIds, bundleItems, version, ...data } = input;
+  const before = await repo.product(tx, ctx, id);
+  if (!before) throw new NotFoundError('Product');
+  if (version !== undefined && version !== before.version) throw new ConflictError('This product was changed by someone else. Reload and try again.', 'VERSION_CONFLICT');
+  const p = await repo.updateProduct(tx, ctx, id, { ...data, version: { increment: 1 } });
+  if (data.priceCents !== undefined && data.priceCents !== before.priceCents) {
+    await repo.addPriceHistory(tx, ctx, { productId: id, oldPriceCents: before.priceCents, newPriceCents: data.priceCents, changedById: ctx.userId });
+  }
+  if (variants) await writeVariants(tx, ctx, id, variants);
+  if (modifierGroupIds) await repo.setProductModifierGroups(tx, ctx, id, modifierGroupIds);
+  if (bundleItems) await repo.setBundleItems(tx, ctx, id, bundleItems);
+  await logChange(tx, ctx, 'product', id, 'update', p, p.version);
+  await emitEvent(tx, ctx, 'catalog.updated', { productId: id });
+  await writeAudit(tx, ctx, 'catalog.product.updated', { entity: 'product', entityId: id, before: { name: before.name, priceCents: before.priceCents }, after: data });
+  return repo.product(tx, ctx, id);
+}
+
+/**
+ * Public API: create (id null) or update a modifier group with its options inside an existing transaction
+ * (e.g. Juice center combo choices built together with the combo item).
+ */
+export async function saveModifierGroupTx(tx, ctx, id, { modifiers, ...input }) {
+  if (input.minSelect > input.maxSelect) throw new BusinessRuleError('Minimum cannot be above maximum.', 'MODIFIER_RANGE');
+  const g = id ? await repo.updateModifierGroup(tx, ctx, id, input) : await repo.createModifierGroup(tx, ctx, input);
+  let i = 0;
+  for (const m of modifiers) await repo.upsertModifier(tx, ctx, g.id, m, i++);
+  return repo.modifierGroup(tx, ctx, g.id);
+}
+
 /** Tax-group usage for Settings → Tax (public to the tax feature; it never reads catalog tables itself). */
 export const catalogTaxGroups = {
   /** Map<groupId, { products, categories }> */
@@ -102,35 +149,9 @@ export const catalogService = {
     return { data: attachStock([p], levels)[0] };
   }),
 
-  create: (ctx, input) => withTenant(ctx, async (tx) => {
-    const { variants, modifierGroupIds, bundleItems, openingStock, ...data } = input;
-    const p = await repo.createProduct(tx, ctx, { ...data, kind: bundleItems?.length ? 'BUNDLE' : data.kind, createdById: ctx.userId });
-    if (variants?.length) await writeVariants(tx, ctx, p.id, variants);
-    if (modifierGroupIds?.length) await repo.setProductModifierGroups(tx, ctx, p.id, modifierGroupIds);
-    if (bundleItems?.length) await repo.setBundleItems(tx, ctx, p.id, bundleItems);
-    if (openingStock) await applyStockMovement(tx, ctx, { productId: p.id, quantity: openingStock, type: 'OPENING', reason: 'Opening stock', unitCostCents: data.costCents, refType: 'product' });
-    await logChange(tx, ctx, 'product', p.id, 'insert', p);
-    await writeAudit(tx, ctx, 'catalog.product.created', { entity: 'product', entityId: p.id, after: { name: p.name, priceCents: p.priceCents } });
-    return { data: await repo.product(tx, ctx, p.id) };
-  }),
+  create: (ctx, input) => withTenant(ctx, async (tx) => ({ data: await createProductTx(tx, ctx, input) })),
 
-  update: (ctx, id, input) => withTenant(ctx, async (tx) => {
-    const { variants, modifierGroupIds, bundleItems, version, ...data } = input;
-    const before = await repo.product(tx, ctx, id);
-    if (!before) throw new NotFoundError('Product');
-    if (version !== undefined && version !== before.version) throw new ConflictError('This product was changed by someone else. Reload and try again.', 'VERSION_CONFLICT');
-    const p = await repo.updateProduct(tx, ctx, id, { ...data, version: { increment: 1 } });
-    if (data.priceCents !== undefined && data.priceCents !== before.priceCents) {
-      await repo.addPriceHistory(tx, ctx, { productId: id, oldPriceCents: before.priceCents, newPriceCents: data.priceCents, changedById: ctx.userId });
-    }
-    if (variants) await writeVariants(tx, ctx, id, variants);
-    if (modifierGroupIds) await repo.setProductModifierGroups(tx, ctx, id, modifierGroupIds);
-    if (bundleItems) await repo.setBundleItems(tx, ctx, id, bundleItems);
-    await logChange(tx, ctx, 'product', id, 'update', p, p.version);
-    await emitEvent(tx, ctx, 'catalog.updated', { productId: id });
-    await writeAudit(tx, ctx, 'catalog.product.updated', { entity: 'product', entityId: id, before: { name: before.name, priceCents: before.priceCents }, after: data });
-    return { data: await repo.product(tx, ctx, id) };
-  }),
+  update: (ctx, id, input) => withTenant(ctx, async (tx) => ({ data: await updateProductTx(tx, ctx, id, input) })),
 
   remove: (ctx, id) => withTenant(ctx, async (tx) => {
     await repo.updateProduct(tx, ctx, id, { deletedAt: new Date(), isActive: false });
@@ -186,11 +207,5 @@ export const catalogService = {
   priceHistory: (ctx, id) => withTenant(ctx, async (tx) => ({ data: await repo.priceHistory(tx, ctx, id) })),
 
   modifierGroups: (ctx) => withTenant(ctx, async (tx) => ({ data: await repo.modifierGroups(tx, ctx) })),
-  saveModifierGroup: (ctx, id, { modifiers, ...input }) => withTenant(ctx, async (tx) => {
-    if (input.minSelect > input.maxSelect) throw new BusinessRuleError('Minimum cannot be above maximum.', 'MODIFIER_RANGE');
-    const g = id ? await repo.updateModifierGroup(tx, ctx, id, input) : await repo.createModifierGroup(tx, ctx, input);
-    let i = 0;
-    for (const m of modifiers) await repo.upsertModifier(tx, ctx, g.id, m, i++);
-    return { data: await repo.modifierGroup(tx, ctx, g.id) };
-  }),
+  saveModifierGroup: (ctx, id, input) => withTenant(ctx, async (tx) => ({ data: await saveModifierGroupTx(tx, ctx, id, input) })),
 };

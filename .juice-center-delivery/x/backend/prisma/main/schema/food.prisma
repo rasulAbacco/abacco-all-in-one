@@ -1,0 +1,458 @@
+// ───────────────────────────── food engine (food_ tables) ─────────────────────────────
+// Restaurant, Pub & Bar, Coffee shop, Juice center.
+
+model FoodFloorArea {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  accountId  String      @map("account_id") @db.Uuid
+  businessId String      @map("business_id") @db.Uuid
+  name       String
+  sortOrder  Int         @default(0) @map("sort_order")
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  tables     FoodTable[]
+
+  @@map("food_floor_areas")
+  @@schema("food")
+}
+
+model FoodTable {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  accountId     String        @map("account_id") @db.Uuid
+  businessId    String        @map("business_id") @db.Uuid
+  areaId        String        @map("area_id") @db.Uuid
+  area          FoodFloorArea @relation(fields: [areaId], references: [id])
+  name          String
+  capacity      Int           @default(4)
+  shape         String        @default("square")
+  posX          Int           @default(0) @map("pos_x")
+  posY          Int           @default(0) @map("pos_y")
+  width         Int           @default(100)
+  height        Int           @default(100)
+  rotation      Int           @default(0)
+  status        String        @default("FREE")
+  currentOrderId String?      @map("current_order_id") @db.Uuid
+  occupiedAt    DateTime?     @map("occupied_at") @db.Timestamptz(6)
+  serverId      String?       @map("server_id") @db.Uuid
+  isActive      Boolean       @default(true) @map("is_active")
+  version       Int           @default(1)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, name])
+  @@index([businessId, areaId])
+  @@map("food_tables")
+  @@schema("food")
+}
+
+model FoodKitchenStation {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String
+  kind       String   @default("kitchen")
+  printerKey String?  @map("printer_key")
+  targetMinutes Int   @default(15) @map("target_minutes")
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("food_kitchen_stations")
+  @@schema("food")
+}
+
+/// KOT / KDS ticket. One order can have many tickets (rounds), one per station per send.
+model FoodKdsTicket {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  accountId   String              @map("account_id") @db.Uuid
+  businessId  String              @map("business_id") @db.Uuid
+  number      String
+  orderId     String              @map("order_id") @db.Uuid
+  orderNumber String              @map("order_number")
+  orderType   String              @map("order_type")
+  tableName   String?             @map("table_name")
+  stationId   String?             @map("station_id") @db.Uuid
+  status      String              @default("NEW")
+  priority    String              @default("NORMAL")
+  round       Int                 @default(1)
+  course      Int?
+  notes       Json                @default("[]")
+  createdById String?             @map("created_by_id") @db.Uuid
+  acceptedAt  DateTime?           @map("accepted_at") @db.Timestamptz(6)
+  startedAt   DateTime?           @map("started_at") @db.Timestamptz(6)
+  readyAt     DateTime?           @map("ready_at") @db.Timestamptz(6)
+  servedAt    DateTime?           @map("served_at") @db.Timestamptz(6)
+  cancelledAt DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  printedAt   DateTime?           @map("printed_at") @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  items       FoodKdsTicketItem[]
+
+  @@unique([businessId, number])
+  @@index([businessId, status, createdAt])
+  @@index([orderId])
+  @@map("food_kds_tickets")
+  @@schema("food")
+}
+
+model FoodKdsTicketItem {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  accountId   String        @map("account_id") @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  ticketId    String        @map("ticket_id") @db.Uuid
+  ticket      FoodKdsTicket @relation(fields: [ticketId], references: [id])
+  orderLineId String        @map("order_line_id") @db.Uuid
+  name        String
+  quantity    Decimal       @db.Decimal(12, 3)
+  modifiers   Json          @default("[]")
+  notes       String?
+  allergens   String[]      @default([])
+  seat        Int?
+  course      Int?
+  status      String        @default("NEW")
+
+  @@index([ticketId])
+  @@map("food_kds_ticket_items")
+  @@schema("food")
+}
+
+model FoodReservation {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  customerId  String?   @map("customer_id") @db.Uuid
+  guestName   String    @map("guest_name")
+  phone       String?
+  email       String?
+  partySize   Int       @map("party_size")
+  reservedFor DateTime  @map("reserved_for") @db.Timestamptz(6)
+  durationMin Int       @default(90) @map("duration_min")
+  tableId     String?   @map("table_id") @db.Uuid
+  status      String    @default("BOOKED")
+  depositCents BigInt   @default(0) @map("deposit_cents")
+  depositStatus String  @default("NONE") @map("deposit_status")
+  depositRef  String?   @map("deposit_ref")
+  notes       String?
+  source      String    @default("phone")
+  orderId     String?   @map("order_id") @db.Uuid
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, reservedFor])
+  @@map("food_reservations")
+  @@schema("food")
+}
+
+model FoodRecipe {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  accountId   String           @map("account_id") @db.Uuid
+  businessId  String           @map("business_id") @db.Uuid
+  productId   String           @map("product_id") @db.Uuid
+  variantId   String?          @map("variant_id") @db.Uuid
+  yieldQty    Decimal          @default(1) @map("yield_qty") @db.Decimal(12, 3)
+  instructions String?
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lines       FoodRecipeLine[]
+
+  @@unique([businessId, productId, variantId])
+  @@map("food_recipes")
+  @@schema("food")
+}
+
+model FoodRecipeLine {
+  id                  String     @id @default(uuid(7)) @db.Uuid
+  accountId           String     @map("account_id") @db.Uuid
+  businessId          String     @map("business_id") @db.Uuid
+  recipeId            String     @map("recipe_id") @db.Uuid
+  recipe              FoodRecipe @relation(fields: [recipeId], references: [id])
+  ingredientProductId String     @map("ingredient_product_id") @db.Uuid
+  quantity            Decimal    @db.Decimal(12, 3)
+  unit                String     @default("each")
+  wastePercent        Decimal    @default(0) @map("waste_percent") @db.Decimal(7, 4)
+
+  @@index([recipeId])
+  @@map("food_recipe_lines")
+  @@schema("food")
+}
+
+model FoodWasteLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  quantity    Decimal  @db.Decimal(12, 3)
+  reason      String
+  /// Reason code (SPOILED, EXPIRED, BRUISED, DROPPED, OVERMADE, QUALITY, OTHER); null for older free-text entries.
+  kind        String?
+  /// Stock batch written off (expired produce, a cold-pressed run).
+  batchId     String?  @map("batch_id") @db.Uuid
+  costCents   BigInt   @default(0) @map("cost_cents")
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@index([businessId, kind])
+  @@map("food_waste_logs")
+  @@schema("food")
+}
+
+/// Delivery / online platforms (manual mode until an Integration Hub adapter is connected).
+model FoodDeliveryChannel {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  accountId     String   @map("account_id") @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  name          String
+  commissionRate Decimal @default(0) @map("commission_rate") @db.Decimal(7, 4)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, name])
+  @@map("food_delivery_channels")
+  @@schema("food")
+}
+
+/// Pub & Bar: ID / age verification log, banned guests.
+model FoodIdCheck {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  orderId     String?  @map("order_id") @db.Uuid
+  method      String   @default("visual")
+  birthYear   Int?     @map("birth_year")
+  passed      Boolean
+  note        String?
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@map("food_id_checks")
+  @@schema("food")
+}
+
+/// Food-safety / HACCP / temperature / cleaning logs (all food platforms; juice-center cold holding).
+model FoodSafetyLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  kind        String
+  subject     String
+  reading     Decimal? @db.Decimal(10, 3)
+  unit        String?
+  passed      Boolean  @default(true)
+  correctiveAction String? @map("corrective_action")
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, kind, createdAt])
+  @@map("food_safety_logs")
+  @@schema("food")
+}
+
+/// Juice center / coffee roastery production batches with labels and expiry.
+model FoodProductionBatch {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  number      String
+  productId   String    @map("product_id") @db.Uuid
+  quantity    Decimal   @db.Decimal(12, 3)
+  producedAt  DateTime  @default(now()) @map("produced_at") @db.Timestamptz(6)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  notes       String?
+  userId      String?   @map("user_id") @db.Uuid
+
+  @@unique([businessId, number])
+  @@map("food_production_batches")
+  @@schema("food")
+}
+
+/// Walk-in waitlist with quoted wait times; seating opens a bill on the chosen table.
+model FoodWaitlistEntry {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  guestName     String    @map("guest_name")
+  phone         String?
+  partySize     Int       @map("party_size")
+  quotedMinutes Int       @default(15) @map("quoted_minutes")
+  status        String    @default("WAITING")
+  tableId       String?   @map("table_id") @db.Uuid
+  orderId       String?   @map("order_id") @db.Uuid
+  notes         String?
+  notifiedAt    DateTime? @map("notified_at") @db.Timestamptz(6)
+  seatedAt      DateTime? @map("seated_at") @db.Timestamptz(6)
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, status, createdAt])
+  @@map("food_waitlist")
+  @@schema("food")
+}
+
+/// KDS routing rule: items of a category go to a station (a product's own station wins).
+model FoodStationRoute {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  stationId  String   @map("station_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, categoryId])
+  @@map("food_station_routes")
+  @@schema("food")
+}
+
+/// Time-of-day menus (dayparts). When any active menu exists, only its categories can be ordered in its window.
+model FoodMenu {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String
+  startMinute Int      @map("start_minute")
+  endMinute   Int      @map("end_minute")
+  days        Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  categoryIds String[] @default([]) @map("category_ids") @db.Uuid
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, name])
+  @@map("food_menus")
+  @@schema("food")
+}
+
+/// Limited quantity ("only 12 left"). Reaching zero marks the item 86'd (unavailable).
+model FoodItemLimit {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  accountId    String   @map("account_id") @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  remaining    Decimal  @db.Decimal(12, 3)
+  dailyQty     Decimal? @map("daily_qty") @db.Decimal(12, 3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, productId])
+  @@map("food_item_limits")
+  @@schema("food")
+}
+
+/// Restaurant settings owned by the food engine (auto-gratuity, table cleaning, dayparts, KDS alerts).
+model FoodSettings {
+  businessId String   @id @map("business_id") @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  data       Json     @default("{}")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("food_settings")
+  @@schema("food")
+}
+
+/// Finalized tip pool payout for a period. Immutable once created (never deleted).
+model FoodTipDistribution {
+  id             String                    @id @default(uuid(7)) @db.Uuid
+  accountId      String                    @map("account_id") @db.Uuid
+  businessId     String                    @map("business_id") @db.Uuid
+  number         String
+  periodFrom     DateTime                  @map("period_from") @db.Timestamptz(6)
+  periodTo       DateTime                  @map("period_to") @db.Timestamptz(6)
+  basis          String
+  poolPercent    Decimal                   @map("pool_percent") @db.Decimal(7, 4)
+  totalTipsCents BigInt                    @map("total_tips_cents")
+  pooledCents    BigInt                    @map("pooled_cents")
+  note           String?
+  createdById    String?                   @map("created_by_id") @db.Uuid
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines          FoodTipDistributionLine[]
+
+  @@unique([businessId, number])
+  @@index([businessId, periodFrom])
+  @@map("food_tip_distributions")
+  @@schema("food")
+}
+
+model FoodTipDistributionLine {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  accountId      String              @map("account_id") @db.Uuid
+  businessId     String              @map("business_id") @db.Uuid
+  distributionId String              @map("distribution_id") @db.Uuid
+  distribution   FoodTipDistribution @relation(fields: [distributionId], references: [id])
+  staffId        String              @map("staff_id") @db.Uuid
+  staffName      String              @map("staff_name")
+  position       String?
+  hours          Decimal             @db.Decimal(10, 2)
+  directTipsCents BigInt             @default(0) @map("direct_tips_cents")
+  shareCents     BigInt              @map("share_cents")
+
+  @@index([distributionId])
+  @@map("food_tip_distribution_lines")
+  @@schema("food")
+}
+
+/// Pub & bar: happy hour. Time-based drink prices (days of the week + a start / end time in the business time
+/// zone, overnight windows allowed). The price is worked out when a drink is ordered and stays on that line, so a
+/// round ordered at 6:55 keeps its happy-hour price when the tab is paid at 9. kind: PERCENT | AMOUNT_OFF | FIXED.
+model FoodHappyHour {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String
+  days        Json     @default("[1,2,3,4,5]")
+  startTime   String   @map("start_time")
+  endTime     String   @map("end_time")
+  kind        String   @default("PERCENT")
+  value       Decimal  @db.Decimal(12, 4)
+  productIds  Json     @default("[]") @map("product_ids")
+  categoryIds Json     @default("[]") @map("category_ids")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, isActive])
+  @@map("food_happy_hours")
+  @@schema("food")
+}
+
+/// Pub & bar: one keg on tap. Changing it works out what was poured (sales through recipes since it was tapped)
+/// against its size; the rest is written off as keg loss (foam, line cleaning, unrung pours) so stock stays true.
+model FoodKeg {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  sizeMl      Decimal   @map("size_ml") @db.Decimal(12, 3)
+  status      String    @default("TAPPED")
+  tappedAt    DateTime  @default(now()) @map("tapped_at") @db.Timestamptz(6)
+  tappedById  String?   @map("tapped_by_id") @db.Uuid
+  emptiedAt   DateTime? @map("emptied_at") @db.Timestamptz(6)
+  emptiedById String?   @map("emptied_by_id") @db.Uuid
+  pouredMl    Decimal?  @map("poured_ml") @db.Decimal(12, 3)
+  lossMl      Decimal?  @map("loss_ml") @db.Decimal(12, 3)
+  note        String?
+
+  @@index([businessId, productId, status])
+  @@map("food_kegs")
+  @@schema("food")
+}
+
+/// Pub & bar: shelf count of bottles and kegs (full containers + the level of the open one). Posting it sets
+/// stock to what was counted and keeps the variance against what sales say should be there. Never edited.
+model FoodBarCount {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  accountId          String   @map("account_id") @db.Uuid
+  businessId         String   @map("business_id") @db.Uuid
+  number             String
+  note               String?
+  lines              Json     @default("[]")
+  varianceMl         Decimal  @default(0) @map("variance_ml") @db.Decimal(14, 3)
+  varianceCents      BigInt   @default(0) @map("variance_cents")
+  createdById        String?  @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@map("food_bar_counts")
+  @@schema("food")
+}

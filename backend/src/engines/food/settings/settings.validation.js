@@ -19,6 +19,13 @@ export const foodSettingsBody = z.object({
     stampCategoryIds: z.array(z.string().uuid()).max(100),
     tipPercents: z.array(z.number().min(0).max(50)).max(4), autoPrintLabels: z.boolean(),
   }).partial().strict().optional(),
+  // Pickup screen: chime, spoken call-out ("Order {number}{name}, please collect your order"), names, ready time-out.
+  pickup: z.object({
+    chime: z.boolean(), announce: z.boolean(), showNames: z.boolean(),
+    clearReadyAfterMinutes: z.number().int().min(0).max(240), collectedShown: z.number().int().min(0).max(30),
+    headline: z.string().trim().max(80),
+    voiceTemplate: z.string().trim().min(3).max(120).refine((t) => t.includes('{number}'), 'Include {number} where the order number is spoken'),
+  }).partial().strict().optional(),
   kiosk: z.object({
     enabled: z.boolean(), qrEnabled: z.boolean(),
     welcomeTitle: z.string().trim().min(1).max(60), welcomeSubtitle: z.string().trim().max(120),

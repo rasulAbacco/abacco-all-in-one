@@ -25,5 +25,8 @@ catalogRoutes.patch('/products/:id', authorize(P.manage), validate({ body: v.pro
 catalogRoutes.delete('/products/:id', authorize(P.manage), h(c.remove));
 catalogRoutes.patch('/products/:id/availability', authorize(P.availability, P.manage), validate({ body: v.availabilityBody }), h(c.availability));
 catalogRoutes.get('/products/:id/price-history', authorize(P.view), h(c.priceHistory));
+// Sample menu / product list for the platform (idempotent: existing items are skipped).
+catalogRoutes.get('/sample-data', authorize(P.manage), h(c.sampleInfo));
+catalogRoutes.post('/sample-data', authorize(P.manage), h(c.loadSample));
 catalogRoutes.post('/products/:id/variants', authorize(P.manage), validate({ body: v.variantBody }), h(c.createVariant));
 catalogRoutes.patch('/variants/:id', authorize(P.manage), validate({ body: v.variantBody.partial() }), h(c.updateVariant));

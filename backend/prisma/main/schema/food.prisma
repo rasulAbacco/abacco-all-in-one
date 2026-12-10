@@ -182,11 +182,16 @@ model FoodWasteLog {
   productId   String   @map("product_id") @db.Uuid
   quantity    Decimal  @db.Decimal(12, 3)
   reason      String
+  /// Reason code (SPOILED, EXPIRED, BRUISED, DROPPED, OVERMADE, QUALITY, OTHER); null for older free-text entries.
+  kind        String?
+  /// Stock batch written off (expired produce, a cold-pressed run).
+  batchId     String?  @map("batch_id") @db.Uuid
   costCents   BigInt   @default(0) @map("cost_cents")
   userId      String?  @map("user_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([businessId, createdAt])
+  @@index([businessId, kind])
   @@map("food_waste_logs")
   @@schema("food")
 }
@@ -383,5 +388,71 @@ model FoodTipDistributionLine {
 
   @@index([distributionId])
   @@map("food_tip_distribution_lines")
+  @@schema("food")
+}
+
+/// Pub & bar: happy hour. Time-based drink prices (days of the week + a start / end time in the business time
+/// zone, overnight windows allowed). The price is worked out when a drink is ordered and stays on that line, so a
+/// round ordered at 6:55 keeps its happy-hour price when the tab is paid at 9. kind: PERCENT | AMOUNT_OFF | FIXED.
+model FoodHappyHour {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String
+  days        Json     @default("[1,2,3,4,5]")
+  startTime   String   @map("start_time")
+  endTime     String   @map("end_time")
+  kind        String   @default("PERCENT")
+  value       Decimal  @db.Decimal(12, 4)
+  productIds  Json     @default("[]") @map("product_ids")
+  categoryIds Json     @default("[]") @map("category_ids")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, isActive])
+  @@map("food_happy_hours")
+  @@schema("food")
+}
+
+/// Pub & bar: one keg on tap. Changing it works out what was poured (sales through recipes since it was tapped)
+/// against its size; the rest is written off as keg loss (foam, line cleaning, unrung pours) so stock stays true.
+model FoodKeg {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  sizeMl      Decimal   @map("size_ml") @db.Decimal(12, 3)
+  status      String    @default("TAPPED")
+  tappedAt    DateTime  @default(now()) @map("tapped_at") @db.Timestamptz(6)
+  tappedById  String?   @map("tapped_by_id") @db.Uuid
+  emptiedAt   DateTime? @map("emptied_at") @db.Timestamptz(6)
+  emptiedById String?   @map("emptied_by_id") @db.Uuid
+  pouredMl    Decimal?  @map("poured_ml") @db.Decimal(12, 3)
+  lossMl      Decimal?  @map("loss_ml") @db.Decimal(12, 3)
+  note        String?
+
+  @@index([businessId, productId, status])
+  @@map("food_kegs")
+  @@schema("food")
+}
+
+/// Pub & bar: shelf count of bottles and kegs (full containers + the level of the open one). Posting it sets
+/// stock to what was counted and keeps the variance against what sales say should be there. Never edited.
+model FoodBarCount {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  accountId          String   @map("account_id") @db.Uuid
+  businessId         String   @map("business_id") @db.Uuid
+  number             String
+  note               String?
+  lines              Json     @default("[]")
+  varianceMl         Decimal  @default(0) @map("variance_ml") @db.Decimal(14, 3)
+  varianceCents      BigInt   @default(0) @map("variance_cents")
+  createdById        String?  @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@map("food_bar_counts")
   @@schema("food")
 }

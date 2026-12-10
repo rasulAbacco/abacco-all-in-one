@@ -1,4 +1,4 @@
-import { LuCoffee,
+import { LuCoffee, LuBeer, LuWine, LuMartini, LuClock, LuVolume2, LuVolumeX, LuMaximize, LuMinimize, LuMegaphone, LuUndo2, LuMonitor, LuDrumstick, LuHandPlatter, LuPackageCheck,
   LuArrowDown, LuArrowLeft, LuArrowRight, LuArrowRightLeft, LuArrowUp, LuBanknote, LuBedDouble, LuBike, LuBookOpen,
   LuBuilding2, LuCalculator, LuCalendar, LuCalendarDays, LuCarrot, LuChartColumn, LuCheck, LuChefHat, LuChevronDown,
   LuChevronLeft, LuChevronsUpDown, LuClipboardList, LuCoins, LuConciergeBell, LuCreditCard, LuEye, LuFactory, LuFileText,
@@ -28,7 +28,10 @@ export const ICONS = {
   scroll: LuScrollText, calculator: LuCalculator, produce: LuCarrot, tag: LuTag, book: LuBookOpen, thermometer: LuThermometer,
   coins: LuCoins, notebook: LuNotebookPen, timer: LuTimer, trending: LuTrendingUp, shield: LuShieldCheck, key: LuKeyRound,
   settings: LuSettings, utensils: LuUtensils, flame: LuFlame, wallet: LuWallet,
-  percent: LuPercent, gift: LuGift, plug: LuPlug, chartPie: LuChartPie, network: LuNetwork, basket: LuShoppingBasket, scan: LuScanLine, gauge: LuGauge, coffee: LuCoffee, packageOpen: LuPackageOpen,
+  percent: LuPercent, gift: LuGift, plug: LuPlug, chartPie: LuChartPie, network: LuNetwork, basket: LuShoppingBasket, scan: LuScanLine, gauge: LuGauge, coffee: LuCoffee, packageOpen: LuPackageOpen, beer: LuBeer, wine: LuWine, glass: LuMartini, clock: LuClock,
+  // pickup screen
+  volume: LuVolume2, volumeOff: LuVolumeX, maximize: LuMaximize, minimize: LuMinimize, megaphone: LuMegaphone, undo: LuUndo2,
+  monitor: LuMonitor, drumstick: LuDrumstick, handover: LuHandPlatter, packageCheck: LuPackageCheck,
 };
 
 export function Icon({ name, className = 'h-4 w-4', title }) {

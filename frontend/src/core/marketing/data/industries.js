@@ -7,7 +7,7 @@
  * Images live in frontend/public/images/ and are served from /images/<file>.png. A missing image never breaks the
  * page: IndustryImage falls back to a tinted icon panel, so a new PNG appears as soon as it is dropped in the folder.
  *
- * Platforms: an item with `slug` is one of the 14 configured platforms (shared/config/businessTypes.js) and keeps its
+ * Platforms: an item with `slug` is one of the 15 configured platforms (shared/config/businessTypes.js) and keeps its
  * real status from platforms.js. An item with only `name` is a future platform: always Coming soon, never sold.
  * Each configured platform appears exactly once. The four engine industries keep their old ids (food, retail, special,
  * health) so existing /industries#<engine> links still work.
@@ -29,7 +29,7 @@ export const INDUSTRIES = [
     key: 'food', title: 'Food & drink', short: 'Food & drink', icon: 'restaurant', image: ENGINE_IMAGE.food, tint: { from: '#FF9F1A', to: '#F26A0A' },
     text: 'Restaurants, pubs, cafés, juice bars and fast food: tables, kitchens, tabs and quick counters.',
     needs: ['Busy service with tables, tabs and takeaway at once', 'Kitchen tickets that never get lost', 'Recipe costs and waste eating into margins'],
-    items: [{ slug: 'restaurant' }, { slug: 'pub-bar' }, { slug: 'coffee-shop' }, { slug: 'juice-center' }, p('Fast food', 'restaurant')],
+    items: [{ slug: 'restaurant' }, { slug: 'pub-bar' }, { slug: 'coffee-shop' }, { slug: 'juice-center' }, { slug: 'fast-food' }],
   },
   {
     key: 'retail', title: 'Retail', short: 'Retail', icon: 'bag', image: ENGINE_IMAGE.retail, tint: { from: '#6BCB1F', to: '#3E9B0E' },

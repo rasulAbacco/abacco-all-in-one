@@ -112,7 +112,7 @@ describe('Platform Admin', () => {
     expect(ent.body.data.modules).not.toContain('reservations');
     const bad = await as(sa.token).put(`/businesses/${tenant.businessId}/modules/hotelRooms`).send({ enabled: true });
     expect(bad.body.error.code).toBe('MODULE_ENGINE_MISMATCH');
-    expect((await as(sa.token).get('/platforms')).body.data.length).toBe(14);
+    expect((await as(sa.token).get('/platforms')).body.data.length).toBe(15);
   });
 
   it('audited impersonation: works, is short-lived, blocks credential changes, shows in both audit logs', async () => {

@@ -1,7 +1,7 @@
 /**
  * Seeds reference data (plans, platforms, engines, integrations) and, outside production, demo data:
  *   Platform admin: admin@abacco.test / Admin@12345 (override with PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD)
- *   Demo owner:     owner@demo.abacco.test / Demo@12345 — one business for each of the 14 platforms
+ *   Demo owner:     owner@demo.abacco.test / Demo@12345 — one business for each of the 15 platforms
  * Run: npm run db:seed   (uses MIGRATION_MAIN_URL / MIGRATION_HEALTH_URL privileged roles)
  */
 import { PrismaClient as MainClient } from '../../generated/main/index.js';

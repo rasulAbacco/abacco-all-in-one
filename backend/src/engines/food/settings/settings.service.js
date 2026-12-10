@@ -3,6 +3,7 @@ import { writeAudit } from '../../../core/audit/audit.service.js';
 import { env } from '../../../shared/config/env.js';
 import { BusinessRuleError } from '../../../shared/errors/index.js';
 import { encrypt } from '../../../shared/crypto/index.js';
+import { PICKUP_DEFAULTS } from '../pickup/pickup.rules.js';
 import { foodSettingsRepository as repo } from './settings.repository.js';
 
 export const FOOD_SETTINGS_DEFAULTS = Object.freeze({
@@ -22,6 +23,9 @@ export const FOOD_SETTINGS_DEFAULTS = Object.freeze({
   // Counter service (platforms with counterService in their config, e.g. Coffee shop). Stamp card: one stamp per
   // drink (items made at a barista / bar / juice station, or the categories picked here); the reward is a free drink.
   counter: { stampsEnabled: true, stampsRequired: 9, stampCategoryIds: [], tipPercents: [10, 15, 20], autoPrintLabels: false },
+  // Pickup screen (platforms with pickupScreen): chime and spoken call-out when a number turns ready, first names on
+  // the customer screen, how long a ready number stays up, an optional headline and the words spoken.
+  pickup: { ...PICKUP_DEFAULTS },
   // Self-order kiosk and table QR ordering (module "kiosk").
   kiosk: {
     enabled: true, qrEnabled: true,
@@ -51,6 +55,7 @@ const merge = (stored = {}) => {
     reservation: { ...d.reservation, ...(stored.reservation || {}) },
     kiosk: { ...d.kiosk, ...(stored.kiosk || {}) },
     counter: { ...d.counter, ...(stored.counter || {}) },
+    pickup: { ...d.pickup, ...(stored.pickup || {}) },
     dayparts: stored.dayparts?.length ? stored.dayparts : d.dayparts,
   };
 };
@@ -87,6 +92,7 @@ export const foodSettingsService = {
     const before = (await repo.get(tx, ctx))?.data || {};
     const next = { ...before, ...input };
     if (input.counter) next.counter = { ...(before.counter || {}), ...input.counter };
+    if (input.pickup) next.pickup = { ...(before.pickup || {}), ...input.pickup };
     if (input.kiosk) {
       const { stripeSecretKey, ...kiosk } = input.kiosk;
       if (kiosk.cardPayments === 'test' && env.isProd) throw new BusinessRuleError('The test card reader is not available on the live system.', 'TEST_PAYMENTS_OFF');

@@ -12,6 +12,7 @@ import { MenuFilterBar } from '../components/MenuFilterBar.jsx';
 import { MenuItemCard } from '../components/MenuItemCard.jsx';
 import { MenuItemFormModal } from '../components/MenuItemFormModal.jsx';
 import { ExtrasModal } from '../components/ExtrasModal.jsx';
+import { SampleDataButton } from '../../../../../core/catalog/components/SampleDataButton.jsx';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
@@ -60,6 +61,7 @@ export function MenuItemsPage() {
         subtitle={`${visible.length} item${visible.length === 1 ? '' : 's'} in ${groups.length} categor${groups.length === 1 ? 'y' : 'ies'}${unavailable ? ` · ${unavailable} unavailable` : ''}`}
         actions={<>
           {can('food.menu.manage') && <Link to="/food/menus" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#151918] px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5"><LuBookOpen className="h-4 w-4" aria-hidden />Daypart menus &amp; limits</Link>}
+          {canManage && !!groups.length && !filtering && <SampleDataButton />}
           {canManage && <Button onClick={() => setModal({ kind: 'item' })}><LuPlus className="h-4 w-4" aria-hidden />{filters.kind === 'ingredient' ? 'New ingredient' : 'New item'}</Button>}
         </>} />
       <MenuFilterBar filters={filters} onChange={setFilters} onClear={() => setFilters(EMPTY_FILTERS)} active={filtering}
@@ -70,6 +72,7 @@ export function MenuItemsPage() {
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#151918] p-10 text-center text-sm text-slate-500 dark:text-slate-400">
           {filtering ? 'No items match these filters.' : 'No menu items yet.'}
           {filtering && <button type="button" className="ml-1 font-medium text-emerald-700 dark:text-emerald-300 hover:underline" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>}
+          {!filtering && <div><SampleDataButton big /></div>}
         </div>
       )}
 

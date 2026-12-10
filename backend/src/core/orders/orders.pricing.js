@@ -37,7 +37,7 @@ export async function buildLines(tx, ctx, inputLines) {
       const picked = g.modifiers.filter((m) => (l.modifierIds || []).includes(m.id) && m.isActive);
       if (picked.length < g.minSelect) throw new BusinessRuleError(`Choose at least ${g.minSelect} for ${g.name}.`, 'MODIFIER_REQUIRED', { groupId: g.id });
       if (picked.length > g.maxSelect) throw new BusinessRuleError(`Choose at most ${g.maxSelect} for ${g.name}.`, 'MODIFIER_TOO_MANY', { groupId: g.id });
-      chosen.push(...picked.map((m) => ({ id: m.id, groupId: g.id, group: g.name, name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty })));
+      chosen.push(...picked.map((m) => ({ id: m.id, groupId: g.id, group: g.name, name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty, ...(m.ingredientVariantId ? { ingredientVariantId: m.ingredientVariantId } : {}) })));
     }
     if ((l.modifierIds || []).length !== chosen.length) throw new BusinessRuleError('A selected option does not belong to this item.', 'MODIFIER_INVALID');
     let unitPriceCents = variant ? variant.priceCents : p.priceCents;

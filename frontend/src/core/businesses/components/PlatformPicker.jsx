@@ -2,7 +2,7 @@ import { Badge } from '../../../shared/ui/index.jsx';
 
 const ENGINE_ORDER = ['food', 'retail', 'health', 'special'];
 
-/** The 14 platforms grouped by engine (from the server catalogue, which mirrors config/businessTypes.js). */
+/** The 15 platforms grouped by engine (from the server catalogue, which mirrors config/businessTypes.js). */
 export function PlatformPicker({ platforms, value, onChange }) {
   return (
     <div className="space-y-4">

@@ -54,7 +54,7 @@ function OrderTile({ order, currency, onOpen }) {
   return (
     <button type="button" onClick={() => onOpen(order)} className={`${TILE} ${st.tile}`} data-order={order.number}>
       <span className="text-[10px] font-medium tabular-nums opacity-80">{elapsedLabel(minutesSince(order.createdAt))}</span>
-      <span className="w-full truncate text-[12px] font-bold leading-tight">{order.holdLabel || order.customerName || order.number}</span>
+      <span className="w-full truncate text-[12px] font-bold leading-tight">{order.callNumber ? `#${order.callNumber} ` : ''}{order.holdLabel || order.customerName || order.number}</span>
       <span className="text-[11px] font-semibold tabular-nums">{money(order.totalCents, currency)}</span>
       <span className="mt-auto mb-1.5 font-mono text-[9px] opacity-70">{order.number}</span>
     </button>
@@ -75,7 +75,10 @@ function OrderCard({ order, currency, onOpen, onServe, serving }) {
   return (
     <div className="relative flex w-[220px] flex-col rounded-lg border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:shadow-md dark:border-white/10 dark:bg-[#111816]" data-order={order.number} data-stage={st.key}>
       <button type="button" className="absolute inset-0 rounded-lg focus-visible:outline-2" onClick={() => onOpen(order)} aria-label={`${order.number}, ${st.label}, ${money(order.totalCents, currency)}`} />
-      <span className="font-mono text-[13px] font-semibold text-slate-700 dark:text-slate-200">{order.number}</span>
+      <span className="flex items-center gap-2">
+        {order.callNumber && <span className="rounded-md bg-[var(--brand)] px-2 py-0.5 text-base font-black tabular-nums text-white" title="Order number on the pickup screen" data-testid="call-number">#{order.callNumber}</span>}
+        <span className="font-mono text-[13px] font-semibold text-slate-700 dark:text-slate-200">{order.number}</span>
+      </span>
       <span className="mt-0.5 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{money(order.totalCents, currency)}</span>
       <span className="mt-1 flex flex-wrap items-center gap-1">
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${st.tone}`}>{st.label}</span>

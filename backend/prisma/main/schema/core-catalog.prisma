@@ -168,6 +168,8 @@ model Modifier {
   priceCents BigInt        @default(0) @map("price_cents")
   ingredientProductId String? @map("ingredient_product_id") @db.Uuid
   ingredientQty Decimal?   @map("ingredient_qty") @db.Decimal(12, 3)
+  /// Combo choice: the size (variant) of ingredientProductId whose recipe is used (e.g. "Green Detox, Regular").
+  ingredientVariantId String? @map("ingredient_variant_id") @db.Uuid
   sortOrder  Int           @default(0) @map("sort_order")
   isActive   Boolean       @default(true) @map("is_active")
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)

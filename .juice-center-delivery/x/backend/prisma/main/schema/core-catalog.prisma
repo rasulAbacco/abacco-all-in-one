@@ -1,0 +1,558 @@
+// ───────────────────────────── core: catalog, tax, inventory, purchasing ─────────────────────────────
+
+model Category {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  accountId  String     @map("account_id") @db.Uuid
+  businessId String     @map("business_id") @db.Uuid
+  parentId   String?    @map("parent_id") @db.Uuid
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children   Category[] @relation("CategoryTree")
+  name       String
+  icon       String?
+  color      String?
+  imageUrl   String?    @map("image_url")
+  sortOrder  Int        @default(0) @map("sort_order")
+  taxGroupId String?    @map("tax_group_id") @db.Uuid
+  isActive   Boolean    @default(true) @map("is_active")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  products   Product[]
+
+  @@index([businessId, parentId])
+  @@map("categories")
+  @@schema("core")
+}
+
+model Unit {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  code       String
+  name       String
+  baseCode   String?  @map("base_code")
+  factor     Decimal  @default(1) @db.Decimal(14, 6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("units")
+  @@schema("core")
+}
+
+enum ProductKind {
+  GOODS
+  MENU_ITEM
+  SERVICE
+  INGREDIENT
+  ROOM
+  BUNDLE
+
+  @@schema("core")
+}
+
+model Product {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  accountId       String            @map("account_id") @db.Uuid
+  businessId      String            @map("business_id") @db.Uuid
+  kind            ProductKind       @default(GOODS)
+  categoryId      String?           @map("category_id") @db.Uuid
+  category        Category?         @relation(fields: [categoryId], references: [id])
+  name            String
+  kitchenName     String?           @map("kitchen_name")
+  description     String?
+  sku             String?
+  shortCode       String?           @map("short_code")
+  barcode         String?
+  plu             String?
+  unit            String            @default("each")
+  soldByWeight    Boolean           @default(false) @map("sold_by_weight")
+  priceCents      BigInt            @default(0) @map("price_cents")
+  costCents       BigInt            @default(0) @map("cost_cents")
+  discountPercent Decimal           @default(0) @map("discount_percent") @db.Decimal(7, 4)
+  taxGroupId      String?           @map("tax_group_id") @db.Uuid
+  trackStock      Boolean           @default(true) @map("track_stock")
+  lowStockThreshold Decimal         @default(0) @map("low_stock_threshold") @db.Decimal(12, 3)
+  reorderQty      Decimal           @default(0) @map("reorder_qty") @db.Decimal(12, 3)
+  isQuickKey      Boolean           @default(false) @map("is_quick_key")
+  isAvailable     Boolean           @default(true) @map("is_available")
+  ageRestricted   Int?              @map("age_restricted")
+  stationId       String?           @map("station_id") @db.Uuid
+  prepMinutes     Int?              @map("prep_minutes")
+  imageUrl        String?           @map("image_url")
+  attributes      Json              @default("{}")
+  sortOrder       Int               @default(0) @map("sort_order")
+  isActive        Boolean           @default(true) @map("is_active")
+  version         Int               @default(1)
+  createdById     String?           @map("created_by_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  variants        ProductVariant[]
+  barcodes        ProductBarcode[]
+  modifierGroups  ProductModifierGroup[]
+  bundleItems     BundleItem[]      @relation("BundleParent")
+
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+  @@index([businessId, categoryId])
+  @@index([businessId, name])
+  @@index([businessId, shortCode])
+  @@map("products")
+  @@schema("core")
+}
+
+model ProductVariant {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id])
+  name       String
+  sku        String?
+  barcode    String?
+  priceCents BigInt   @map("price_cents")
+  costCents  BigInt   @default(0) @map("cost_cents")
+  attributes Json     @default("{}")
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+  @@index([productId])
+  @@map("product_variants")
+  @@schema("core")
+}
+
+model ProductBarcode {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id])
+  variantId  String?  @map("variant_id") @db.Uuid
+  code       String
+  packQty    Decimal  @default(1) @map("pack_qty") @db.Decimal(12, 3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("product_barcodes")
+  @@schema("core")
+}
+
+model ModifierGroup {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  accountId   String     @map("account_id") @db.Uuid
+  businessId  String     @map("business_id") @db.Uuid
+  name        String
+  minSelect   Int        @default(0) @map("min_select")
+  maxSelect   Int        @default(1) @map("max_select")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  modifiers   Modifier[]
+  products    ProductModifierGroup[]
+
+  @@map("modifier_groups")
+  @@schema("core")
+}
+
+model Modifier {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  accountId  String        @map("account_id") @db.Uuid
+  businessId String        @map("business_id") @db.Uuid
+  groupId    String        @map("group_id") @db.Uuid
+  group      ModifierGroup @relation(fields: [groupId], references: [id])
+  name       String
+  priceCents BigInt        @default(0) @map("price_cents")
+  ingredientProductId String? @map("ingredient_product_id") @db.Uuid
+  ingredientQty Decimal?   @map("ingredient_qty") @db.Decimal(12, 3)
+  /// Combo choice: the size (variant) of ingredientProductId whose recipe is used (e.g. "Green Detox, Regular").
+  ingredientVariantId String? @map("ingredient_variant_id") @db.Uuid
+  sortOrder  Int           @default(0) @map("sort_order")
+  isActive   Boolean       @default(true) @map("is_active")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([groupId])
+  @@map("modifiers")
+  @@schema("core")
+}
+
+model ProductModifierGroup {
+  productId  String        @map("product_id") @db.Uuid
+  product    Product       @relation(fields: [productId], references: [id])
+  groupId    String        @map("group_id") @db.Uuid
+  group      ModifierGroup @relation(fields: [groupId], references: [id])
+  businessId String        @map("business_id") @db.Uuid
+  accountId  String        @map("account_id") @db.Uuid
+  sortOrder  Int           @default(0) @map("sort_order")
+
+  @@id([productId, groupId])
+  @@map("product_modifier_groups")
+  @@schema("core")
+}
+
+/// Combo / bundle contents (parent product kind = BUNDLE).
+model BundleItem {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  accountId       String   @map("account_id") @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  bundleProductId String   @map("bundle_product_id") @db.Uuid
+  bundle          Product  @relation("BundleParent", fields: [bundleProductId], references: [id])
+  productId       String   @map("product_id") @db.Uuid
+  variantId       String?  @map("variant_id") @db.Uuid
+  quantity        Decimal  @default(1) @db.Decimal(12, 3)
+
+  @@index([bundleProductId])
+  @@map("bundle_items")
+  @@schema("core")
+}
+
+model PriceHistory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  variantId   String?  @map("variant_id") @db.Uuid
+  oldPriceCents BigInt @map("old_price_cents")
+  newPriceCents BigInt @map("new_price_cents")
+  changedById String?  @map("changed_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([productId, createdAt])
+  @@map("price_history")
+  @@schema("core")
+}
+
+model TaxRate {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  accountId  String         @map("account_id") @db.Uuid
+  businessId String         @map("business_id") @db.Uuid
+  name       String
+  code       String
+  rate       Decimal        @db.Decimal(7, 4)
+  jurisdiction String?
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  groups     TaxGroupRate[]
+
+  @@unique([businessId, code])
+  @@map("tax_rates")
+  @@schema("core")
+}
+
+model TaxGroup {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  accountId  String         @map("account_id") @db.Uuid
+  businessId String         @map("business_id") @db.Uuid
+  name       String
+  isDefault  Boolean        @default(false) @map("is_default")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  rates      TaxGroupRate[]
+
+  @@map("tax_groups")
+  @@schema("core")
+}
+
+model TaxGroupRate {
+  groupId    String   @map("group_id") @db.Uuid
+  group      TaxGroup @relation(fields: [groupId], references: [id])
+  rateId     String   @map("rate_id") @db.Uuid
+  rate       TaxRate  @relation(fields: [rateId], references: [id])
+  businessId String   @map("business_id") @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+
+  @@id([groupId, rateId])
+  @@map("tax_group_rates")
+  @@schema("core")
+}
+
+model DiscountPreset {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String
+  type        String
+  value       Decimal  @db.Decimal(12, 4)
+  code        String?
+  minOrderCents BigInt @default(0) @map("min_order_cents")
+  requiresPermission String? @map("requires_permission")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("discount_presets")
+  @@schema("core")
+}
+
+model PaymentMethodConfig {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  method     String
+  label      String
+  provider   String   @default("manual")
+  config     Json     @default("{}")
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+
+  @@unique([businessId, method])
+  @@map("payment_methods_config")
+  @@schema("core")
+}
+
+// ── inventory ──
+model StockLevel {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  variantKey  String   @default("") @map("variant_key")
+  quantity    Decimal  @default(0) @db.Decimal(14, 3)
+  avgCostCents BigInt  @default(0) @map("avg_cost_cents")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, productId, variantKey])
+  @@map("stock_levels")
+  @@schema("core")
+}
+
+/// Append-only. Stock changes are deltas (offline-sync friendly).
+model StockMovement {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  variantKey  String   @default("") @map("variant_key")
+  type        String
+  quantity    Decimal  @db.Decimal(14, 3)
+  balanceAfter Decimal @map("balance_after") @db.Decimal(14, 3)
+  unitCostCents BigInt @default(0) @map("unit_cost_cents")
+  reason      String?
+  refType     String?  @map("ref_type")
+  refId       String?  @map("ref_id")
+  batchId     String?  @map("batch_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, createdAt])
+  @@index([businessId, productId, createdAt])
+  @@map("stock_movements")
+  @@schema("core")
+}
+
+model Batch {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  lotNumber   String    @map("lot_number")
+  expiresAt   DateTime? @map("expires_at") @db.Date
+  receivedQty Decimal   @map("received_qty") @db.Decimal(14, 3)
+  remainingQty Decimal  @map("remaining_qty") @db.Decimal(14, 3)
+  costCents   BigInt    @default(0) @map("cost_cents")
+  origin      String?
+  supplierId  String?   @map("supplier_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([businessId, productId, expiresAt])
+  @@map("batches")
+  @@schema("core")
+}
+
+model StockCount {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  accountId   String           @map("account_id") @db.Uuid
+  businessId  String           @map("business_id") @db.Uuid
+  number      String
+  status      String           @default("open")
+  note        String?
+  createdById String?          @map("created_by_id") @db.Uuid
+  postedAt    DateTime?        @map("posted_at") @db.Timestamptz(6)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines       StockCountLine[]
+
+  @@unique([businessId, number])
+  @@map("stock_counts")
+  @@schema("core")
+}
+
+model StockCountLine {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  countId     String     @map("count_id") @db.Uuid
+  count       StockCount @relation(fields: [countId], references: [id])
+  accountId   String     @map("account_id") @db.Uuid
+  businessId  String     @map("business_id") @db.Uuid
+  productId   String     @map("product_id") @db.Uuid
+  expectedQty Decimal    @map("expected_qty") @db.Decimal(14, 3)
+  countedQty  Decimal    @map("counted_qty") @db.Decimal(14, 3)
+
+  @@index([countId])
+  @@map("stock_count_lines")
+  @@schema("core")
+}
+
+// ── purchasing ──
+model Supplier {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  name         String
+  contactName  String?   @map("contact_name")
+  email        String?
+  phone        String?
+  address      String?
+  taxId        String?   @map("tax_id")
+  paymentTerms String?   @map("payment_terms")
+  notes        String?
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  purchaseOrders PurchaseOrder[]
+
+  @@index([businessId, name])
+  @@map("suppliers")
+  @@schema("core")
+}
+
+model PurchaseOrder {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  accountId    String         @map("account_id") @db.Uuid
+  businessId   String         @map("business_id") @db.Uuid
+  number       String
+  supplierId   String         @map("supplier_id") @db.Uuid
+  supplier     Supplier       @relation(fields: [supplierId], references: [id])
+  status       String         @default("draft")
+  expectedAt   DateTime?      @map("expected_at") @db.Date
+  notes        String?
+  subtotalCents BigInt        @default(0) @map("subtotal_cents")
+  taxCents     BigInt         @default(0) @map("tax_cents")
+  totalCents   BigInt         @default(0) @map("total_cents")
+  approvedById String?        @map("approved_by_id") @db.Uuid
+  createdById  String?        @map("created_by_id") @db.Uuid
+  reference    String?
+  sentAt       DateTime?      @map("sent_at") @db.Timestamptz(6)
+  closedAt     DateTime?      @map("closed_at") @db.Timestamptz(6)
+  cancelledAt  DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  statusNote   String?        @map("status_note")
+  version      Int            @default(1)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lines        PoLine[]
+  receipts     GoodsReceipt[]
+
+  @@unique([businessId, number])
+  @@index([businessId, status])
+  @@map("purchase_orders")
+  @@schema("core")
+}
+
+model PoLine {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  accountId     String        @map("account_id") @db.Uuid
+  businessId    String        @map("business_id") @db.Uuid
+  poId          String        @map("po_id") @db.Uuid
+  po            PurchaseOrder @relation(fields: [poId], references: [id])
+  productId     String        @map("product_id") @db.Uuid
+  productName   String        @map("product_name")
+  quantity      Decimal       @db.Decimal(14, 3)
+  receivedQty   Decimal       @default(0) @map("received_qty") @db.Decimal(14, 3)
+  unit          String?
+  unitCostCents BigInt        @map("unit_cost_cents")
+  taxRate       Decimal       @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  taxCents      BigInt        @default(0) @map("tax_cents")
+  totalCents    BigInt        @map("total_cents")
+
+  @@index([poId])
+  @@map("po_lines")
+  @@schema("core")
+}
+
+model GoodsReceipt {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  accountId   String         @map("account_id") @db.Uuid
+  businessId  String         @map("business_id") @db.Uuid
+  number      String
+  poId        String?        @map("po_id") @db.Uuid
+  po          PurchaseOrder? @relation(fields: [poId], references: [id])
+  supplierId  String         @map("supplier_id") @db.Uuid
+  supplierInvoiceNo String?  @map("supplier_invoice_no")
+  totalCents  BigInt         @default(0) @map("total_cents")
+  note        String?
+  receivedById String?       @map("received_by_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines       ReceiptLine[]
+
+  @@unique([businessId, number])
+  @@map("goods_receipts")
+  @@schema("core")
+}
+
+model ReceiptLine {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  accountId     String       @map("account_id") @db.Uuid
+  businessId    String       @map("business_id") @db.Uuid
+  receiptId     String       @map("receipt_id") @db.Uuid
+  receipt       GoodsReceipt @relation(fields: [receiptId], references: [id])
+  poLineId      String?      @map("po_line_id") @db.Uuid
+  productId     String       @map("product_id") @db.Uuid
+  quantity      Decimal      @db.Decimal(14, 3)
+  unitCostCents BigInt       @map("unit_cost_cents")
+  lotNumber     String?      @map("lot_number")
+  expiresAt     DateTime?    @map("expires_at") @db.Date
+
+  @@index([receiptId])
+  @@map("receipt_lines")
+  @@schema("core")
+}
+
+/// Promotions (core, any engine that enables the module): temporary price reductions, member prices, buy X get Y,
+/// mix & match. Evaluated by src/shared/pricing/promotions.js on the till (preview) and on every server reprice.
+model Promotion {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  name        String
+  type        String
+  productIds  Json      @default("[]") @map("product_ids")
+  categoryIds Json      @default("[]") @map("category_ids")
+  buyQty      Int       @default(1) @map("buy_qty")
+  getQty      Int       @default(0) @map("get_qty")
+  percentOff  Decimal?  @map("percent_off") @db.Decimal(7, 4)
+  priceCents  BigInt?   @map("price_cents")
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([businessId, isActive])
+  @@map("promotions")
+  @@schema("core")
+}
+
+/// Store coupons typed or scanned at the till: percent or amount off the bill, minimum spend, dates, use limit.
+model PromoCoupon {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  code          String
+  name          String
+  type          String
+  value         Decimal   @db.Decimal(12, 4)
+  minSpendCents BigInt    @default(0) @map("min_spend_cents")
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime? @map("ends_at") @db.Timestamptz(6)
+  maxUses       Int?      @map("max_uses")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, code])
+  @@map("promo_coupons")
+  @@schema("core")
+}

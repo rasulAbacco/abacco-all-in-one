@@ -44,10 +44,15 @@ export async function movementsForRefs(tx, ctx, refType, refIds) {
   return (await repo.movementsForRefs(tx, ctx, refType, refIds.map(String))).map((m) => ({ ...m, quantity: Number(m.quantity), balanceAfter: Number(m.balanceAfter), unitCostCents: Number(m.unitCostCents) }));
 }
 
-/** FEFO consumption of batches (expiry first) for batch-tracked products. */
-export async function consumeBatches(tx, ctx, productId, quantity) {
+/**
+ * FEFO consumption of batches (expiry first) for batch-tracked products. With `batchId` that batch is used first
+ * (writing off one expired delivery), then the rest FEFO.
+ */
+export async function consumeBatches(tx, ctx, productId, quantity, { batchId } = {}) {
   let remaining = r3(quantity);
-  for (const b of await repo.batches(tx, ctx, productId)) {
+  const batches = await repo.batches(tx, ctx, productId);
+  if (batchId) batches.sort((a, b) => (a.id === batchId ? -1 : b.id === batchId ? 1 : 0));
+  for (const b of batches) {
     if (remaining <= 0) break;
     const take = Math.min(Number(b.remainingQty), remaining);
     await repo.updateBatch(tx, b.id, { remainingQty: r3(Number(b.remainingQty) - take) });

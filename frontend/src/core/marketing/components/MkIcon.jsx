@@ -5,12 +5,12 @@ import {
   LuPrinter, LuReceipt, LuRefreshCw, LuRocket, LuScanBarcode, LuShieldCheck, LuShoppingCart, LuSmartphone, LuSmile, LuSparkles, LuStar,
   LuSearch, LuStethoscope, LuStore, LuSun, LuTarget, LuEye, LuEyeOff, LuTimer, LuTrendingUp, LuUserCog, LuUsers, LuUtensils, LuWallet, LuWifiOff, LuWine, LuX, LuZap, LuCarrot,
   LuTruck, LuBus, LuRoute, LuBox, LuFactory, LuWarehouse, LuPackageCheck, LuBike, LuTreePalm, LuBedDouble, LuHardHat, LuForklift,
-  LuWrench, LuBriefcase, LuGraduationCap, LuCar, LuSprout, LuScissors, LuPartyPopper, LuShoppingBag,
+  LuWrench, LuDrumstick, LuBriefcase, LuGraduationCap, LuCar, LuSprout, LuScissors, LuPartyPopper, LuShoppingBag,
 } from 'react-icons/lu';
 
 /** Marketing-site icon set (Lucide via react-icons, already a dependency). Names are used by the data files. */
 const ICONS = {
-  restaurant: LuUtensils, supermarket: LuShoppingCart, pub: LuBeer, coffee: LuCoffee, juice: LuCitrus, hardware: LuHammer, sports: LuDumbbell,
+  restaurant: LuUtensils, supermarket: LuShoppingCart, pub: LuBeer, coffee: LuCoffee, juice: LuCitrus, fastfood: LuDrumstick, hardware: LuHammer, sports: LuDumbbell,
   produce: LuCarrot, hotel: LuHotel, liquor: LuWine, dental: LuSmile, skin: LuSparkles, clinic: LuStethoscope, hospital: LuHospital,
   pos: LuMonitor, kitchen: LuChefHat, inventory: LuPackage, customers: LuUsers, money: LuWallet, reports: LuChartColumn, staff: LuUserCog,
   offline: LuWifiOff, layers: LuLayers, shield: LuShieldCheck, realtime: LuZap, branches: LuGitBranch, support: LuHeadphones, sun: LuSun,

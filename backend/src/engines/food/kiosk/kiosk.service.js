@@ -112,7 +112,7 @@ export function kioskPaymentOptions(settings, device, currency) {
 
 function orderSummary(o, stage) {
   return {
-    id: o.id, number: o.number, displayNumber: displayNumber(o.number), orderType: o.orderType, status: o.status, channel: o.channel,
+    id: o.id, number: o.number, displayNumber: o.meta?.callout?.number ? String(o.meta.callout.number) : displayNumber(o.number), orderType: o.orderType, status: o.status, channel: o.channel,
     customerName: o.customerName, tent: o.meta?.selfOrder?.tent ?? null, createdAt: o.createdAt,
     kitchenStatus: stage ?? null, payAt: o.meta?.selfOrder?.payAt ?? null, paymentStatus: o.status === 'PAID' ? 'paid' : o.meta?.selfOrder?.payment?.status ?? null,
     subtotalCents: n(o.subtotalCents), discountCents: n(o.lineDiscountCents) + n(o.billDiscountCents), serviceChargeCents: n(o.serviceChargeCents),
@@ -284,7 +284,7 @@ export const kioskService = {
     const due = Number(order.totalCents) - Number(order.paidCents);
     const attempt = (order.meta?.selfOrder?.payment?.attempt || 0) + 1;
     const startedAt = new Date().toISOString();
-    const number = displayNumber(order.number);
+    const number = order.meta?.callout?.number ? String(order.meta.callout.number) : displayNumber(order.number);
     if (method === 'phone') {
       let payment;
       let target;

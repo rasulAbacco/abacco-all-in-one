@@ -17,7 +17,7 @@ export function CafeReportsPage() {
   const peak = Math.max(1, ...(d?.quarterHours || []).map((r) => r.orders));
   return (
     <div>
-      <PageHeader title="Café reports" subtitle="Sales by size and by 15 minutes, speed of service, top drinks and options, remakes and the stamp card." />
+      <PageHeader title={ent.labels?.counterReports || 'Café reports'} subtitle="Sales by size and by 15 minutes, speed of service, top drinks and options, remakes and the stamp card." />
       <div className="mb-3"><DateRangeBar value={range} onChange={setRange} /></div>
       {q.isLoading && <Spinner />}
       <ErrorText error={q.error} />

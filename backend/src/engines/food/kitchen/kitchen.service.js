@@ -4,6 +4,7 @@ import { emitEvent } from '../../../shared/events/outbox.js';
 import { nextNumber } from '../../../shared/utils/numbers.js';
 import { writeAudit } from '../../../core/audit/audit.service.js';
 import { recipeCards } from '../recipes/recipes.service.js';
+import { announcePickup } from '../pickup/pickup.events.js';
 import { kitchenRepository as repo } from './kitchen.repository.js';
 
 /** Ticket lifecycle (KOT/KDS). RECALLED moves a bumped ticket back onto the screen. */
@@ -47,10 +48,11 @@ export function routeLine(line, product, { stations, routes }) {
 function selfOrderNote(order) {
   const so = order.meta?.selfOrder;
   if (!so || !['kiosk', 'qr'].includes(order.channel)) return [];
-  return [[so.source === 'qr' ? 'TABLE QR' : 'KIOSK', order.customerName, so.tent ? `Tent ${so.tent}` : null].filter(Boolean).join(' · ')];
+  // With a pickup number the name is already on the "CALL n · Name" line.
+  return [[so.source === 'qr' ? 'TABLE QR' : 'KIOSK', order.meta?.callout?.number ? null : order.customerName, so.tent ? `Tent ${so.tent}` : null].filter(Boolean).join(' · ')];
 }
 
-/** Counter service: the call number and name on the ticket, e.g. "CALL 27 · Sam" (barista calls it out). */
+/** Pickup number and name on the ticket, e.g. "CALL 27 · Sam" (the KDS shows "#27 Sam"; the pickup screen calls it out). */
 export function calloutNote(order) {
   const c = order.meta?.callout;
   return c?.number ? [[`CALL ${c.number}`, c.name].filter(Boolean).join(' · ')] : [];
@@ -223,6 +225,18 @@ async function moveTicket(tx, ctx, t, status) {
   await tx.orderLine.updateMany({ where: { businessId: ctx.businessId, id: { in: live.map((i) => i.orderLineId) } }, data: { kitchenStatus: LINE_STATUS[status] || 'sent' } });
   if (recall) await writeAudit(tx, ctx, 'kds.ticket.recalled', { entity: 'kds_ticket', entityId: t.id, meta: { number: t.number } });
   await emitEvent(tx, ctx, 'kds.ticket.updated', { ticketId: t.id, status, orderId: t.orderId, tableName: t.tableName, number: t.number });
+  if (['READY', 'SERVED'].includes(status)) await announcePickup(tx, ctx, t.orderId);
+  return out;
+}
+
+/**
+ * Moves every ticket of an order that is in one of `from` to `to` (inside the caller's transaction), with the same
+ * rules, stamps and events as a KDS bump. Used by the pickup counter (mark ready, hand over, back to preparing).
+ */
+export async function moveOrderTickets(tx, ctx, orderId, from, to) {
+  const tickets = await repo.tickets(tx, { businessId: ctx.businessId, orderId, status: { in: from } }, { createdAt: 'asc' });
+  const out = [];
+  for (const t of tickets) out.push(await moveTicket(tx, ctx, t, to));
   return out;
 }
 
@@ -321,9 +335,11 @@ export const kitchenService = {
     await tx.foodKdsTicketItem.update({ where: { id: itemId }, data: { status } });
     await tx.orderLine.updateMany({ where: { businessId: ctx.businessId, id: it.orderLineId }, data: { kitchenStatus: LINE_STATUS[status] || 'sent' } });
     const items = await tx.foodKdsTicketItem.findMany({ where: { ticketId: id, status: { not: 'CANCELLED' } } });
-    if (items.every((i) => i.status === 'READY')) await tx.foodKdsTicket.update({ where: { id }, data: { status: 'READY', readyAt: new Date() } });
+    const allReady = items.every((i) => i.status === 'READY');
+    if (allReady) await tx.foodKdsTicket.update({ where: { id }, data: { status: 'READY', readyAt: new Date() } });
     else await tx.foodKdsTicket.updateMany({ where: { id, status: { in: ['NEW', 'ACCEPTED'] } }, data: { status: 'IN_PROGRESS', startedAt: new Date() } });
     await emitEvent(tx, ctx, 'kds.ticket.updated', { ticketId: id, itemId, status });
+    if (allReady) await announcePickup(tx, ctx, (await repo.ticket(tx, ctx, id))?.orderId);
     return { data: await repo.ticket(tx, ctx, id) };
   }),
   setPriority: (ctx, id, { priority }) => withTenant(ctx, async (tx) => {

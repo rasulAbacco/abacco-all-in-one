@@ -18,20 +18,21 @@ export async function switchTenant(tx, ctx) { await setTenant(tx, ctx); }
  * Runs fn(tx) in one transaction with the tenant set for PostgreSQL RLS.
  * Every read/write of tenant data goes through here (or withSystem for platform jobs).
  */
-export function withTenant(ctx, fn, { client = mainDb, isolationLevel } = {}) {
+export function withTenant(ctx, fn, { client = mainDb, isolationLevel, timeout } = {}) {
+  const opts = { ...(isolationLevel ? { isolationLevel } : {}), ...(timeout ? { timeout, maxWait: 10000 } : {}) };
   return client.$transaction(async (tx) => {
     await setTenant(tx, ctx);
     return fn(tx);
-  }, isolationLevel ? { isolationLevel } : undefined);
+  }, Object.keys(opts).length ? opts : undefined);
 }
 
 /**
  * Privileged path for platform admin services, auth bootstrap and background jobs.
  * Sets app.rls_bypass inside its own transaction only. Never call with request-controlled flags.
  */
-export function withSystem(fn, { client = mainDb } = {}) {
+export function withSystem(fn, { client = mainDb, timeout } = {}) {
   return client.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.rls_bypass', 'on', true)`;
     return fn(tx);
-  });
+  }, timeout ? { timeout, maxWait: 10000 } : undefined);
 }

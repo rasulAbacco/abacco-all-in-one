@@ -4,6 +4,8 @@ const LAYOUT = {
   PUB_BAR: { areas: [['Bar', 6, 2], ['Lounge', 6, 4]], stations: [['Bar', 'bar', 5], ['Kitchen', 'kitchen', 15]] },
   COFFEE_SHOP: { areas: [['Café', 6, 2]], stations: [['Barista bar', 'barista', 5], ['Kitchen', 'kitchen', 10]] },
   JUICE_CENTER: { areas: [], stations: [['Juice counter', 'juice', 5]] },
+  // Fast food: no table service (dine-in guests collect at the counter); grill, fryer and drinks / desserts stations.
+  FAST_FOOD: { areas: [], stations: [['Grill', 'grill', 6], ['Fryer', 'kitchen', 6], ['Drinks & desserts', 'cold', 3]] },
 };
 
 export async function provisionFood(tx, { accountId, business, type }) {

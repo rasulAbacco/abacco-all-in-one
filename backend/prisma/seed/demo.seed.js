@@ -3,6 +3,7 @@ import { BUSINESS_TYPES } from '../../src/shared/config/businessTypes.js';
 import { provisionBusiness } from '../../src/core/businesses/provisioning.service.js';
 import { registerEngineProvisioning } from '../../src/engines/provisioning.js';
 import { DEMO_SEEDERS } from '../../src/engines/demoData.js';
+import { sampleCatalogFor, seedCatalog } from '../../src/core/catalog/sampleCatalog.js';
 
 const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1, algorithm: 2 };
 export const DEMO = {
@@ -56,8 +57,16 @@ export async function seedDemo(db, health) {
       }
       const seeder = DEMO_SEEDERS[type.key];
       if (seeder) await seeder(tx, { accountId: account.id, businessId: business.id, userId: owner.id, business, health });
-      created.push(type.key);
+      created.push({ key: type.key, business });
     }
   });
-  return { businesses: created.length, owner: DEMO.ownerEmail };
+  // On top of each engine's demo, the platform's full sample menu / product list (50+ items), one business per transaction.
+  let sampleItems = 0;
+  for (const { key, business } of created) {
+    const data = sampleCatalogFor(key);
+    if (!data) continue;
+    const stats = await bypass(db, (tx) => seedCatalog(tx, business, data));
+    sampleItems += stats.products;
+  }
+  return { businesses: created.length, sampleItems, owner: DEMO.ownerEmail };
 }

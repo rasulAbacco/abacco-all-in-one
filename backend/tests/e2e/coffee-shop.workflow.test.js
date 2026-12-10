@@ -148,11 +148,17 @@ describe('Coffee shop counter service', () => {
     expect(rep.stamps.freeDrinks).toBeGreaterThanOrEqual(1);
   });
 
-  it('counter service stays off for a restaurant (no call numbers, no counter routes)', async () => {
+  it('a restaurant has no counter service; its takeaway orders get a pickup number, table-free dine-in does not', async () => {
     const r = await registerTenant('RESTAURANT');
     const dish = ok(await r.post('/api/v1/catalog/products').send({ kind: 'MENU_ITEM', name: 'Dal', priceCents: 900 }), 201);
     const o = ok(await r.post('/api/v1/orders').send({ orderType: 'TAKEAWAY', meta: { callName: 'X' }, lines: [{ productId: dish.id, quantity: 1 }] }), 201);
-    expect(o.meta.callout).toBeUndefined();
+    expect(o.meta.callout).toEqual({ number: 1, name: 'X' });
+    const d = ok(await r.post('/api/v1/orders').send({ orderType: 'DINE_IN', lines: [{ productId: dish.id, quantity: 1 }] }), 201);
+    expect(d.meta.callout).toBeUndefined();
     expect((await r.get('/api/v1/food/counter/board')).status).toBe(403);
+    expect((await r.get('/api/v1/food/pickup/board')).status).toBe(200);
+    // The POS Table View shows the pickup number on the takeaway card.
+    const active = ok(await r.get('/api/v1/food/orders/active'));
+    expect(active.find((x) => x.id === o.id)?.callNumber).toBe(1);
   });
 });

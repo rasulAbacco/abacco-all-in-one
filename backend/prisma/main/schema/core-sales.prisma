@@ -113,6 +113,9 @@ model OrderLine {
   voidedById      String?   @map("voided_by_id") @db.Uuid
   compReason      String?   @map("comp_reason")
   compedById      String?   @map("comped_by_id") @db.Uuid
+  /// Engine price rule applied when the line was ordered (e.g. "Happy hour: Weekday 4-7"), with the regular price.
+  priceNote       String?   @map("price_note")
+  regularPriceCents BigInt? @map("regular_price_cents")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

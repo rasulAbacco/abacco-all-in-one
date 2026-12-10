@@ -9,6 +9,7 @@ import { deliveryService } from './delivery/delivery.service.js';
 import { barService } from './bar/bar.service.js';
 import { foodSafetyService } from './food-safety/foodSafety.service.js';
 import { productionService } from './production/production.service.js';
+import { WASTE_KIND_KEYS } from './juice/juice.rules.js';
 
 const uuid = z.string().uuid();
 const range = z.object({ from: z.string().date().optional(), to: z.string().date().optional(), kind: z.string().max(30).optional() });
@@ -16,7 +17,10 @@ const j = (fn, status = 200) => h(async (req, res) => res.status(status).json(aw
 
 export const wasteRoutes = Router();
 wasteRoutes.get('/', authorize(P.waste, 'reports.inventory.view'), validate({ query: range }), j((req) => wasteService.list(req.ctx, req.valid.query)));
-wasteRoutes.post('/', authorize(P.waste), validate({ body: z.object({ productId: uuid, quantity: z.number().positive().max(100000), reason: z.string().trim().min(2).max(200) }) }), j((req) => wasteService.log(req.ctx, req.valid.body), 201));
+// reason: free text; kind: reason code (spoiled, past use-by, dropped …) — one of the two is needed; batchId: the delivery written off.
+const wasteBody = z.object({ productId: uuid, quantity: z.number().positive().max(100000), reason: z.string().trim().min(2).max(200).optional(), kind: z.enum(WASTE_KIND_KEYS).optional(), batchId: uuid.optional() })
+  .refine((b) => b.reason || b.kind, { message: 'Give a reason.', path: ['reason'] });
+wasteRoutes.post('/', authorize(P.waste), validate({ body: wasteBody }), j((req) => wasteService.log(req.ctx, req.valid.body), 201));
 
 const channelBody = z.object({ name: z.string().trim().min(1).max(60), commissionRate: z.number().min(0).max(100).default(0), isActive: z.boolean().default(true) });
 export const deliveryRoutes = Router();
@@ -24,10 +28,6 @@ deliveryRoutes.get('/channels', authorize(P.delivery, 'orders.order.create'), j(
 deliveryRoutes.post('/channels', authorize(P.delivery), validate({ body: channelBody }), j((req) => deliveryService.create(req.ctx, req.valid.body), 201));
 deliveryRoutes.patch('/channels/:id', authorize(P.delivery), validate({ body: channelBody.partial() }), j((req) => deliveryService.update(req.ctx, req.params.id, req.valid.body)));
 deliveryRoutes.get('/report', authorize(P.delivery, 'reports.sales.view'), validate({ query: range }), j((req) => deliveryService.report(req.ctx, req.valid.query)));
-
-export const tabsRoutes = Router();
-tabsRoutes.get('/', authorize('orders.order.view'), j((req) => barService.tabs(req.ctx)));
-tabsRoutes.post('/', authorize('orders.order.create'), validate({ body: z.object({ name: z.string().trim().min(1).max(60), customerId: uuid.optional(), cardLast4: z.string().regex(/^\d{4}$/).optional(), preauthCents: z.number().int().min(0).optional() }) }), j((req) => barService.openTab(req.ctx, req.valid.body), 201));
 
 export const idCheckRoutes = Router();
 idCheckRoutes.get('/', authorize(P.idCheck, 'audit.log.view'), j((req) => barService.idChecks(req.ctx)));

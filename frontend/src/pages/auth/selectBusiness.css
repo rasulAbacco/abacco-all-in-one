@@ -1,0 +1,47 @@
+/* Select Business hub: card entrance, hover shine, 3D model swap, and the "warp" into the dashboard.
+   Everything here turns off with prefers-reduced-motion (bottom of the file). */
+@keyframes sb-in { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+.sb-in { animation: sb-in .65s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+
+.sb-card { --c: #2F5BEA; transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s, border-color .35s, background-color .35s; }
+.sb-card:hover, .sb-card[data-active="true"] {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  box-shadow: 0 24px 46px -28px color-mix(in srgb, var(--c) 75%, transparent), 0 1px 0 rgb(255 255 255 / .6) inset;
+}
+.pos-dark .sb-card:hover, .pos-dark .sb-card[data-active="true"] { background-color: rgb(255 255 255 / .065); box-shadow: 0 24px 46px -26px color-mix(in srgb, var(--c) 60%, #000); }
+.sb-card:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+.sb-card .sb-thumb img { transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+.sb-card:hover .sb-thumb img, .sb-card[data-active="true"] .sb-thumb img { transform: scale(1.14) translateY(-3px) rotate(-1.5deg); }
+.sb-card .sb-go { transition: background-color .3s, color .3s, transform .3s, border-color .3s; }
+.sb-card:hover .sb-go, .sb-card[data-active="true"] .sb-go { background: var(--c); border-color: var(--c); color: #fff; transform: translateX(2px); }
+.sb-card .sb-bar { transform: scaleY(.35); opacity: .5; transition: transform .4s cubic-bezier(.2,.7,.2,1), opacity .4s; }
+.sb-card:hover .sb-bar, .sb-card[data-active="true"] .sb-bar { transform: scaleY(1); opacity: 1; }
+.sb-card::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .45), transparent); transform: translateX(-130%) skewX(-18deg); }
+.pos-dark .sb-card::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .08), transparent); }
+@keyframes sb-shine { to { transform: translateX(320%) skewX(-18deg); } }
+.sb-card:hover::after { animation: sb-shine 1s ease; }
+
+@keyframes sb-swap { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.sb-swap { animation: sb-swap .55s cubic-bezier(.2,.7,.2,1) both; }
+.sb-model { transition: opacity .8s ease, transform 1s cubic-bezier(.2,.7,.2,1); }
+@keyframes sb-orbit { to { transform: rotate(360deg); } }
+.sb-orbit { animation: sb-orbit 48s linear infinite; }
+.sb-orbit-rev { animation-direction: reverse; animation-duration: 70s; }
+@keyframes sb-shadow { 0%, 100% { transform: scaleX(1); opacity: .55; } 50% { transform: scaleX(.84); opacity: .32; } }
+.sb-shadow { animation: sb-shadow 7s ease-in-out infinite; }
+@keyframes sb-warp { from { clip-path: circle(0% at var(--x) var(--y)); } to { clip-path: circle(150% at var(--x) var(--y)); } }
+.sb-warp { animation: sb-warp .75s cubic-bezier(.7,0,.3,1) both; }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+.sb-spin { animation: sb-spin .8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-in, .sb-swap, .sb-orbit, .sb-shadow, .sb-warp, .sb-card:hover::after { animation: none !important; }
+  .sb-card, .sb-model, .sb-card .sb-thumb img, .sb-card .sb-go, .sb-card .sb-bar { transition: none !important; }
+  .sb-card:hover, .sb-card[data-active="true"], .sb-card:hover .sb-thumb img, .sb-card[data-active="true"] .sb-thumb img { transform: none; }
+  .sb-warp { opacity: .9; }
+}
+
+/* Camera move inside a shared 3D model (e.g. from the dining room to the bar). */
+.sb-camera { transition: transform 1.1s cubic-bezier(.2,.7,.2,1), transform-origin 1.1s cubic-bezier(.2,.7,.2,1); }
+@media (prefers-reduced-motion: reduce) { .sb-camera { transition: none !important; } }

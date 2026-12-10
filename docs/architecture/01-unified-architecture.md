@@ -3,7 +3,7 @@
 Follows `Abacco_System_Architecture_Design.pdf` v1.0 and the locked master spec (2026-11-28).
 
 ```
- Shared Core  ──►  4 engines (food, retail, health, special)  ──►  14 platforms (config)
+ Shared Core  ──►  4 engines (food, retail, health, special)  ──►  15 platforms (config)
         │
   one Node/Express modular monolith (api, worker, cron processes)
         │
@@ -38,7 +38,7 @@ Frontend: `src/shared` (API client, auth, UI kit, hooks, POS components, Bridge 
 Dependency rules (enforced by ESLint `no-restricted-imports` in backend and frontend): core, platform, sync, jobs and sockets never import engines (engines plug in through registries: order hooks, dashboard widgets, provisioning hooks, jobs, snapshot sections); no feature imports another feature's repository (cross-feature access goes through services, e.g. `orderRecords`, `dashboardQueries`); in the frontend only the router imports engine screens.
 
 ## Configuration over code
-`backend/src/shared/config/` and `frontend/src/shared/config/` hold `businessTypes.js` (14 types → engine, default modules, theme, default roles), `modules.js` (module catalogue, dependencies, which plans include them), `permissions.js` (permission catalogue), `plans.js` (seeded plans), `navigation.js` (menus per business type generated from enabled modules).
+`backend/src/shared/config/` and `frontend/src/shared/config/` hold `businessTypes.js` (15 types → engine, default modules, theme, default roles), `modules.js` (module catalogue, dependencies, which plans include them), `permissions.js` (permission catalogue), `plans.js` (seeded plans), `navigation.js` (menus per business type generated from enabled modules).
 
 ## Money, tax and pricing
 Integer cents everywhere (BIGINT columns, converted to JS numbers by the db client extension). One pricing engine (`shared/pricing`) shared by frontend and backend (copied file, test asserts identical): line subtotal → line discount → bill discount allocated by largest remainder → tax per component (exclusive or inclusive) → service charge → rounding. The server **recomputes every bill** and rejects client totals that differ.

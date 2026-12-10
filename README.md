@@ -1,6 +1,6 @@
 # Abacco All-in-One Billing & Business Management Platform
 
-One multi-tenant SaaS for 14 business types. A shared **Core** (auth, tenancy, catalog, inventory, orders,
+One multi-tenant SaaS for 15 business types. A shared **Core** (auth, tenancy, catalog, inventory, orders,
 pricing/tax, payments, cash register, customers, staff, reports, subscriptions) plus four **engines** that
 add industry features, with each platform defined by configuration, not separate apps:
 
@@ -60,7 +60,7 @@ Demo data (development only, never seeded in production unless `SEED_DEMO=true`)
 
 | Who | Sign-in | Password |
 |---|---|---|
-| Business owner with one business of each of the 14 types | `owner@demo.abacco.test` | `Demo@12345` |
+| Business owner with one business of each of the 15 types | `owner@demo.abacco.test` | `Demo@12345` |
 | Staff per business (`<role>.<platform>@demo.abacco.test`), PIN `1234` | e.g. `cashier.supermarket@demo.abacco.test` | `Staff@12345` |
 | Platform Admin (at `/abacco-hq`) | `admin@abacco.test` | `Admin@12345` |
 

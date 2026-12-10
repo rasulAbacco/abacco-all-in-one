@@ -33,6 +33,18 @@ export async function explodeRecipe(tx, ctx, line, depth = 0, seen = new Set()) 
 }
 
 /**
+ * Order hook (stockLines) and waste: what selling / wasting `line` takes out of stock. A menu item (fresh juice,
+ * latte, pour, plate) comes off as its recipe. Stocked goods made in production runs (a cold-pressed bottle with a
+ * recipe, kind GOODS / INGREDIENT and tracked) come off as themselves: their fruit came off when the run was made.
+ */
+export async function saleComponents(tx, ctx, line) {
+  if (!line.productId) return null;
+  const [p] = await repo.products(tx, ctx, [line.productId]);
+  if (!p || (p.trackStock && ['GOODS', 'INGREDIENT'].includes(p.kind))) return null;
+  return explodeRecipe(tx, ctx, line);
+}
+
+/**
  * Public helper (KDS "recipe on screen"): build cards for the items being made, e.g. a Large latte → 18 g beans,
  * 300 ml milk + the method. Variant recipe first, then the item's base recipe; items without a recipe are left out.
  * items: [{ key, productId, variantId }] → Map<key, { ingredients: [{ name, quantity, unit }], instructions }>.
@@ -89,6 +101,25 @@ async function createsCycle(tx, ctx, target, ingredientIds) {
   return false;
 }
 
+/** Public helper: create or replace a recipe inside an existing transaction (Pub & bar pour set-up). */
+export async function saveRecipeTx(tx, ctx, productId, { variantId, yieldQty, instructions, lines }) {
+  const product = await repo.product(tx, ctx, productId);
+  if (!product) throw new NotFoundError('Product');
+  const ids = lines.map((l) => l.ingredientProductId);
+  if (ids.includes(productId)) throw new BusinessRuleError('A recipe cannot contain itself.', 'RECIPE_SELF');
+  if (new Set(ids).size !== ids.length) throw new BusinessRuleError('Each ingredient can appear once. Combine the quantities.', 'RECIPE_DUPLICATE_INGREDIENT');
+  if ((await repo.countProducts(tx, ctx, ids)) !== ids.length) throw new NotFoundError('Ingredient');
+  if (await createsCycle(tx, ctx, productId, ids)) throw new BusinessRuleError('One of these ingredients already uses this item in its own recipe.', 'RECIPE_CYCLE');
+  const existing = await repo.find(tx, ctx, productId, variantId);
+  const recipe = existing
+    ? await repo.replace(tx, ctx, existing.id, { yieldQty, instructions }, lines)
+    : await repo.create(tx, ctx, { productId, variantId: variantId || null, yieldQty, instructions }, lines);
+  const cost = await costOf(tx, ctx, recipe);
+  if (!variantId) await repo.setProductCost(tx, ctx, productId, cost.portionCostCents);
+  await writeAudit(tx, ctx, 'recipe.saved', { entity: 'product', entityId: productId, after: { ingredients: lines.length, portionCostCents: cost.portionCostCents } });
+  return { ...recipe, ...cost };
+}
+
 export const recipesService = {
   list: (ctx) => withTenant(ctx, async (tx) => {
     const recipes = await repo.all(tx, ctx);
@@ -111,23 +142,7 @@ export const recipesService = {
     return { data: { ...r, ...cost, productName: p?.name, priceCents: price, foodCostPercent: price ? Math.round((cost.portionCostCents / price) * 10000) / 100 : null } };
   }),
   /** Create or replace the recipe of a menu item; also writes the portion cost back to the product. */
-  save: (ctx, productId, { variantId, yieldQty, instructions, lines }) => withTenant(ctx, async (tx) => {
-    const product = await repo.product(tx, ctx, productId);
-    if (!product) throw new NotFoundError('Product');
-    const ids = lines.map((l) => l.ingredientProductId);
-    if (ids.includes(productId)) throw new BusinessRuleError('A recipe cannot contain itself.', 'RECIPE_SELF');
-    if (new Set(ids).size !== ids.length) throw new BusinessRuleError('Each ingredient can appear once. Combine the quantities.', 'RECIPE_DUPLICATE_INGREDIENT');
-    if ((await repo.countProducts(tx, ctx, ids)) !== ids.length) throw new NotFoundError('Ingredient');
-    if (await createsCycle(tx, ctx, productId, ids)) throw new BusinessRuleError('One of these ingredients already uses this item in its own recipe.', 'RECIPE_CYCLE');
-    const existing = await repo.find(tx, ctx, productId, variantId);
-    const recipe = existing
-      ? await repo.replace(tx, ctx, existing.id, { yieldQty, instructions }, lines)
-      : await repo.create(tx, ctx, { productId, variantId: variantId || null, yieldQty, instructions }, lines);
-    const cost = await costOf(tx, ctx, recipe);
-    if (!variantId) await repo.setProductCost(tx, ctx, productId, cost.portionCostCents);
-    await writeAudit(tx, ctx, 'recipe.saved', { entity: 'product', entityId: productId, after: { ingredients: lines.length, portionCostCents: cost.portionCostCents } });
-    return { data: { ...recipe, ...cost } };
-  }),
+  save: (ctx, productId, input) => withTenant(ctx, async (tx) => ({ data: await saveRecipeTx(tx, ctx, productId, input) })),
   /**
    * Prep list: for planned sales (e.g. tonight's covers × mix), the prep items to make (sub-recipes kept in
    * stock) and the raw ingredients needed, compared with stock on hand.

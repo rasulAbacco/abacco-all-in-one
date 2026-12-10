@@ -1,7 +1,11 @@
 /**
  * Sidebar menu generated from the business's enabled modules and the user's permissions (config-driven:
- * one app, 14 platforms). `any` = shown if any module is enabled; `perm` = any of these permissions;
- * `engines` = only for these engines; `counter` = only for platforms whose config has that counterService feature.
+ * one app, 15 platforms). `any` = shown if any module is enabled; `perm` = any of these permissions;
+ * `engines` = only for these engines; `counter` = only for platforms whose config has that counterService feature;
+ * `bar` = only for platforms whose config has that barService feature (Pub & bar);
+ * `juice` = only for platforms whose config has that juiceService feature (Juice center).
+ * `pickup` = only for platforms with a pickup screen (config pickupScreen, or the counter pickup board);
+ * `combos` = only for platforms whose config has comboDeals (Juice center, Fast food).
  * `icon` is a key of shared/ui/icons.jsx (react-icons), so this file stays plain data.
  * Labels can be renamed per platform with typeConfig.labels (e.g. Products → Menu, Customers → Guests).
  */
@@ -10,8 +14,10 @@ export const NAV = [
   { to: '/pos', label: 'POS', icon: 'receipt', any: ['orders'], perm: ['orders.order.create'], posModes: ['retail', 'counter', 'restaurant'] },
   { to: '/tables', label: 'Tables', icon: 'tables', any: ['tables'], perm: ['food.table.view'] },
   { to: '/kitchen', label: 'Kitchen display', icon: 'chef', any: ['kds'], perm: ['food.kds.view'] },
-  // Counter service (Coffee shop): customer pickup board with call numbers; shown only when the platform config has it.
-  { to: '/pickup', label: 'Pickup board', icon: 'bell', any: ['orders'], perm: ['orders.order.view', 'food.kds.view'], engines: ['food'], counter: 'pickupBoard' },
+  // Pickup screen (Fast food, Coffee shop, Juice center, Restaurant and Pub & bar takeaway): the staff pickup counter and
+  // the customer order-status TV (Preparing → Ready, chime + spoken number); shown only when the platform config has it.
+  { to: '/pickup/counter', label: 'Pickup counter', icon: 'handover', any: ['orders'], perm: ['food.pickup.manage', 'food.kds.update', 'orders.order.create'], engines: ['food'], pickup: true },
+  { to: '/pickup', label: 'Pickup screen (TV)', icon: 'monitor', any: ['orders'], perm: ['orders.order.view', 'food.kds.view', 'food.pickup.manage'], engines: ['food'], pickup: true },
   { to: '/billing', label: 'Billing', icon: 'card', any: ['tables', 'tabs'], perm: ['payments.payment.take'], engines: ['food'] },
   { to: '/reservations', label: 'Reservations', icon: 'calendarDays', any: ['reservations'], perm: ['food.reservation.manage'] },
   { to: '/hotel/front-desk', label: 'Front desk', icon: 'bell', any: ['hotelReservations'], perm: ['hotel.frontdesk.checkin', 'hotel.reservation.manage'] },
@@ -42,6 +48,12 @@ export const NAV = [
   { to: '/retail/price-changes', label: 'Price changes', icon: 'tag', any: ['priceLabels'], perm: ['retail.label.manage'] },
   { to: '/promotions', label: 'Promotions & coupons', icon: 'percent', any: ['promotions'], perm: ['promotions.manage'] },
   { to: '/food/menus', label: 'Menu & availability', icon: 'book', any: ['catalog'], perm: ['food.menu.manage', 'catalog.availability.toggle'], engines: ['food'] },
+  // Bar service (Pub & bar): happy-hour prices and stock by measure (bottles / kegs in ml, kegs on tap, shelf counts).
+  { to: '/food/happy-hours', label: 'Happy hours', icon: 'clock', any: ['orders'], perm: ['food.happyhour.manage', 'reports.sales.view'], engines: ['food'], bar: 'happyHour' },
+  { to: '/food/bar-stock', label: 'Bar stock', icon: 'beer', any: ['inventory'], perm: ['inventory.stock.view', 'food.keg.manage'], engines: ['food'], bar: 'measures' },
+  // Juice service (Juice center): fresh produce by weight with use-by dates and waste. Combo / meal deals: comboDeals.
+  { to: '/food/produce', label: 'Fruit stock', icon: 'produce', any: ['inventory'], perm: ['inventory.stock.view', 'food.produce.manage'], engines: ['food'], juice: 'produce' },
+  { to: '/food/combos', label: 'Combo deals', icon: 'gift', any: ['catalog'], perm: ['food.combo.manage'], engines: ['food'], combos: true },
   { to: '/food/recipes', label: 'Recipes & costing', icon: 'notebook', any: ['recipes'], perm: ['food.recipe.manage'] },
   { to: '/food/waste', label: 'Waste log', icon: 'trash', any: ['waste'], perm: ['food.waste.log', 'reports.inventory.view'] },
   { to: '/food/safety', label: 'Food safety', icon: 'thermometer', any: ['foodSafety'], perm: ['food.safety.log'] },
@@ -54,7 +66,8 @@ export const NAV = [
   { section: 'Insights' },
   { to: '/reports', label: 'Reports', icon: 'trending', any: ['reports'], perm: ['reports.sales.view', 'reports.finance.view'] },
   { to: '/analytics', label: 'Advanced analytics', icon: 'chartPie', any: ['advancedReports'], perm: ['reports.sales.view'] },
-  { to: '/food/cafe-reports', label: 'Café reports', icon: 'coffee', any: ['reports'], perm: ['food.reports.view', 'reports.sales.view'], engines: ['food'], counter: 'callNumbers' },
+  { to: '/food/juice-reports', label: 'Juice reports', icon: 'produce', any: ['reports'], perm: ['food.reports.view', 'reports.inventory.view'], engines: ['food'], juice: 'produce' },
+  { to: '/food/cafe-reports', label: 'Café reports', labelKey: 'counterReports', icon: 'coffee', any: ['reports'], perm: ['food.reports.view', 'reports.sales.view'], engines: ['food'], counter: 'callNumbers' },
   { to: '/food/reports', label: 'Restaurant reports', labelKey: 'foodReports', icon: 'utensils', any: ['reports'], perm: ['food.reports.view'], engines: ['food'] },
   { to: '/health/compliance', label: 'PHI access log', icon: 'shield', any: ['healthCompliance'], perm: ['health.phi.audit.view'] },
   { section: 'Admin' },
@@ -77,7 +90,11 @@ export function navFor(ent, can) {
     && (!n.posModes || n.posModes.includes(posMode))
     && (!n.hideFor || !n.hideFor.includes(ent.engine))
     && (!n.engines || n.engines.includes(ent.engine))
-    && (!n.counter || !!ent.typeConfig?.counterService?.[n.counter])))
+    && (!n.counter || !!ent.typeConfig?.counterService?.[n.counter])
+    && (!n.bar || !!ent.typeConfig?.barService?.[n.bar])
+    && (!n.juice || !!ent.typeConfig?.juiceService?.[n.juice])
+    && (!n.pickup || !!(ent.typeConfig?.pickupScreen || ent.typeConfig?.counterService?.pickupBoard))
+    && (!n.combos || !!(ent.typeConfig?.comboDeals || ent.typeConfig?.juiceService?.combos))))
     .map((n) => (n.labelKey && ent.labels?.[n.labelKey] ? { ...n, label: ent.labels[n.labelKey] } : n));
   // drop empty sections
   return items.filter((n, i) => !n.section || (items[i + 1] && !items[i + 1].section));

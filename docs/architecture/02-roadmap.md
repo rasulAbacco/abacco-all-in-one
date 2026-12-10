@@ -6,7 +6,7 @@
 | 2 Security & tenancy | Auth (Argon2id, JWT access + rotating refresh cookie, family revoke), MFA (TOTP + backup codes), PIN login, accounts, businesses, users, roles, permissions, tenant middleware, RLS, audit, idempotency | Auth, permission and two-tenant isolation tests green |
 | 3 Core business | Catalog, inventory, purchasing, suppliers, customers, orders, pricing engine, payments (adapter + manual), invoices, refunds, cash register, tax, expenses, reports, dashboard | Billing/tax/inventory/payment tests green |
 | 4 Platform Admin | Separate auth + MFA, dashboard, accounts/businesses, platforms & engines config, plans, subscriptions, modules, announcements, support, audit, health, jobs | Platform access tests green, customer token rejected |
-| 5 Food engine | Restaurant (full), Pub & Bar, Coffee shop, Juice center (basic) | Restaurant order → KDS → bill → pay → invoice E2E |
+| 5 Food engine | Restaurant (full), Pub & Bar, Coffee shop, Juice center, Fast food (15th platform, approved 2026-12-09); shared pickup screen | Restaurant order → KDS → bill → pay → invoice E2E |
 | 6 Retail engine | Supermarket (full), Hardware, Sports, Fruits & veggies (basic) | Scan → pay → receipt → return E2E |
 | 7 Special engine | Hotel, Liquor wholesaler (basic) | CRUD + billing tests |
 | 8 Offline | PWA, Dexie, outbox, sync endpoints, Bridge, drivers | Offline sync tests (duplicates, conflicts) |

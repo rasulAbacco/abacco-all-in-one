@@ -44,8 +44,8 @@ export const catalogRepository = {
   createModifierGroup: (tx, ctx, data) => tx.modifierGroup.create({ data: { ...data, accountId: ctx.accountId, businessId: ctx.businessId } }),
   updateModifierGroup: (tx, ctx, id, data) => tx.modifierGroup.update({ where: { id, businessId: ctx.businessId }, data }),
   upsertModifier: (tx, ctx, groupId, m, sortOrder) => (m.id
-    ? tx.modifier.update({ where: { id: m.id, businessId: ctx.businessId }, data: { name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty, isActive: m.isActive, sortOrder } })
-    : tx.modifier.create({ data: { groupId, name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty, isActive: m.isActive, sortOrder, accountId: ctx.accountId, businessId: ctx.businessId } })),
+    ? tx.modifier.update({ where: { id: m.id, businessId: ctx.businessId }, data: { name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty, ingredientVariantId: m.ingredientVariantId ?? null, isActive: m.isActive, sortOrder } })
+    : tx.modifier.create({ data: { groupId, name: m.name, priceCents: m.priceCents, ingredientProductId: m.ingredientProductId, ingredientQty: m.ingredientQty, ingredientVariantId: m.ingredientVariantId ?? null, isActive: m.isActive, sortOrder, accountId: ctx.accountId, businessId: ctx.businessId } })),
   setProductModifierGroups: async (tx, ctx, productId, groupIds) => {
     await tx.productModifierGroup.deleteMany({ where: { productId, businessId: ctx.businessId } });
     let i = 0;

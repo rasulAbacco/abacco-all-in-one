@@ -1,4 +1,5 @@
 import { catalogService as s } from './catalog.service.js';
+import { catalogSampleService as sample } from './catalog.sample.service.js';
 
 export const catalogController = {
   categories: async (req, res) => res.json(await s.categories(req.ctx)),
@@ -18,6 +19,8 @@ export const catalogController = {
   createVariant: async (req, res) => res.status(201).json(await s.createVariant(req.ctx, req.params.id, req.valid.body)),
   updateVariant: async (req, res) => res.json(await s.updateVariant(req.ctx, req.params.id, req.valid.body)),
   priceHistory: async (req, res) => res.json(await s.priceHistory(req.ctx, req.params.id)),
+  sampleInfo: async (req, res) => res.json(await sample.info(req.ctx)),
+  loadSample: async (req, res) => res.status(201).json(await sample.load(req.ctx)),
   modifierGroups: async (req, res) => res.json(await s.modifierGroups(req.ctx)),
   createModifierGroup: async (req, res) => res.status(201).json(await s.saveModifierGroup(req.ctx, null, req.valid.body)),
   updateModifierGroup: async (req, res) => res.json(await s.saveModifierGroup(req.ctx, req.params.id, req.valid.body)),

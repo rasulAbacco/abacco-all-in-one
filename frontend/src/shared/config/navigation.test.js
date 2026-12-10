@@ -21,16 +21,59 @@ describe('navigation is config-driven per platform', () => {
     const s = paths(navFor(entFor('SUPERMARKET'), all));
     for (const p of ['/billing', '/food/menus', '/food/tips', '/food/reports', '/food/settings', '/food/safety']) expect(s).not.toContain(p);
   });
-  it('coffee shop gets the counter screens (pickup board, café reports) with café labels; restaurant does not', () => {
+  it('coffee shop gets the counter screens (pickup screen, café reports) with café labels; restaurant gets only the pickup screen', () => {
     const items = navFor(entFor('COFFEE_SHOP'), all);
     const c = paths(items);
     expect(c).toEqual(expect.arrayContaining(['/pos', '/kitchen', '/pickup', '/food/cafe-reports', '/food/settings', '/loyalty']));
     expect(c).not.toContain('/tables');
     expect(items.find((n) => n.to === '/food/settings').label).toBe('Café settings');
     const r = paths(navFor(entFor('RESTAURANT'), all));
-    expect(r).not.toContain('/pickup');
+    expect(r).toEqual(expect.arrayContaining(['/pickup', '/pickup/counter'])); // takeaway and kiosk orders
     expect(r).not.toContain('/food/cafe-reports');
-    expect(paths(navFor(entFor('JUICE_CENTER'), all))).not.toContain('/pickup');
+  });
+  it('fast food gets the counter till, kitchen, kiosk, meal deals and the pickup screens; no tables or fruit stock', () => {
+    const items = navFor(entFor('FAST_FOOD'), all);
+    const f = paths(items);
+    expect(f).toEqual(expect.arrayContaining(['/pos', '/kitchen', '/pickup', '/pickup/counter', '/food/combos', '/food/kiosk', '/food/cafe-reports', '/food/recipes', '/food/waste', '/loyalty']));
+    for (const p of ['/tables', '/billing', '/reservations', '/food/produce', '/food/juice-reports', '/food/happy-hours']) expect(f).not.toContain(p);
+    expect(items.find((n) => n.to === '/food/cafe-reports').label).toBe('Counter reports');
+    expect(items.find((n) => n.to === '/food/settings').label).toBe('Store settings');
+    const crew = (k) => ['orders.order.create', 'orders.order.view', 'food.kds.view', 'food.kds.update', 'food.pickup.manage', 'food.waste.log'].includes(k);
+    const mine = paths(navFor(entFor('FAST_FOOD'), crew));
+    expect(mine).toEqual(expect.arrayContaining(['/pos', '/kitchen', '/pickup', '/pickup/counter']));
+    expect(mine).not.toContain('/food/combos');
+    for (const t of ['SUPERMARKET', 'HOTEL', 'DENTAL_CLINIC']) expect(paths(navFor(entFor(t), all))).not.toContain('/pickup');
+  });
+  it('juice center gets the counter screens plus fruit stock, combo deals and juice reports; other food platforms do not', () => {
+    const items = navFor(entFor('JUICE_CENTER'), all);
+    const j = paths(items);
+    expect(j).toEqual(expect.arrayContaining(['/pos', '/kitchen', '/pickup', '/food/produce', '/food/combos', '/food/juice-reports', '/food/recipes', '/food/waste', '/loyalty']));
+    expect(j).not.toContain('/tables');
+    expect(items.find((n) => n.to === '/food/cafe-reports').label).toBe('Counter reports');
+    expect(items.find((n) => n.to === '/food/settings').label).toBe('Juice bar settings');
+    for (const t of ['RESTAURANT', 'COFFEE_SHOP', 'PUB_BAR']) {
+      const o = paths(navFor(entFor(t), all));
+      for (const p of ['/food/produce', '/food/combos', '/food/juice-reports']) expect(o).not.toContain(p);
+    }
+    const juicer = (k) => ['orders.order.create', 'food.kds.view', 'food.waste.log', 'food.produce.manage', 'inventory.stock.view'].includes(k);
+    const mine = paths(navFor(entFor('JUICE_CENTER'), juicer));
+    expect(mine).toContain('/food/produce');
+    expect(mine).not.toContain('/food/combos');
+  });
+  it('pub & bar gets the bar screens (happy hours, bar stock) with tables, KDS and billing; other food platforms do not', () => {
+    const items = navFor(entFor('PUB_BAR'), all);
+    const p = paths(items);
+    expect(p).toEqual(expect.arrayContaining(['/pos', '/tables', '/kitchen', '/billing', '/food/happy-hours', '/food/bar-stock', '/food/recipes']));
+    expect(items.find((n) => n.to === '/food/settings').label).toBe('Bar settings');
+    for (const t of ['RESTAURANT', 'COFFEE_SHOP', 'JUICE_CENTER']) {
+      const o = paths(navFor(entFor(t), all));
+      expect(o).not.toContain('/food/happy-hours');
+      expect(o).not.toContain('/food/bar-stock');
+    }
+    const bartender = (k) => ['orders.order.create', 'food.table.view', 'food.kds.view', 'food.keg.manage', 'inventory.stock.view', 'payments.payment.take'].includes(k);
+    const b = paths(navFor(entFor('PUB_BAR'), bartender));
+    expect(b).toContain('/food/bar-stock');
+    expect(b).not.toContain('/food/happy-hours');
   });
   it('a waiter sees service screens but not restaurant admin', () => {
     const waiter = (p) => ['orders.order.create', 'food.table.view', 'food.table.manage', 'food.kds.view', 'food.reservation.manage', 'payments.payment.take'].includes(p);

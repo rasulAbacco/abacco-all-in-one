@@ -1,5 +1,6 @@
 import { Badge } from '../../shared/ui/index.jsx';
 import { createElement as h } from 'react';
+import { SampleDataButton } from '../../core/catalog/components/SampleDataButton.jsx';
 
 /** Basic CRUD screens for all platforms (Phase 2 "basic" scope), config only. */
 const cat = { path: '/catalog/categories' };
@@ -10,6 +11,7 @@ const statusBadge = (v) => h(Badge, { tone: ['OK', 'active', 'ACTIVE', 'approved
 export const RESOURCES = {
   products: {
     title: 'Products', singular: 'product', endpoint: '/catalog/products', searchParam: 'q', query: { limit: 200 }, createPerm: 'catalog.product.manage',
+    actions: h(SampleDataButton, { reloadOnDone: true }),
     columns: [{ key: 'imageUrl', label: '', image: true }, { key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'barcode', label: 'Barcode' }, { key: 'priceCents', label: 'Price', money: true }, { key: 'stock', label: 'Stock', right: true }, { key: 'isQuickKey', label: 'Quick key', render: (r) => yes(r.isQuickKey) }],
     fields: [
       { key: 'name', label: 'Name', required: true, wide: true }, { key: 'imageUrl', label: 'Picture (shown on the till)', type: 'image', entity: 'product-image', wide: true },

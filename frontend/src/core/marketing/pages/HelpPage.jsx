@@ -20,7 +20,7 @@ const FAQ = [
   ['I forgot my password. What do I do?', `Ask the owner or an admin of your business to reset it from Users, or email ${COMPANY.email} and we will help you get back in.`],
   ['What happens if the internet goes down?', 'Abacco keeps working offline. Counter and takeaway sales carry on on the device and are queued safely. They sync automatically as soon as the connection is back. The status pill at the top of the till shows the connection and how many sales are waiting.'],
   ['Can I run more than one business or branch?', 'Yes. Owners can add businesses under the same account and switch between them. Multi-branch plans let you compare stores and move stock between them.'],
-  ['Which business types are available today?', 'Restaurant, Supermarket and Coffee shop are live. Other platforms are in development or coming soon; see Platforms for the current status of each.'],
+  ['Which business types are available today?', 'Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center and Fast food are live. Other platforms are in development or coming soon; see Platforms for the current status of each.'],
   ['Who can see what in my business?', 'Each person gets a role (for example owner, manager, cashier or waiter). Roles decide which screens and actions they can use, and sensitive actions are recorded in the audit log.'],
   ['How do I cancel or change my plan?', 'Owners can change plans from Plan & billing inside the app. For cancellations or refunds, contact us; our refund policy is published on abaccotech.com.'],
 ];

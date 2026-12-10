@@ -10,13 +10,16 @@ const STAGES = [
   { icon: 'restaurant', title: 'Restaurant live', status: 'live', text: 'Tables, kitchen display, split bills, self-order kiosk and QR, tested end to end in the browser.' },
   { icon: 'supermarket', title: 'Supermarket live', status: 'live', text: 'Scan-and-pay lanes, scales, promotions, batches and multi-branch stock, tested end to end.' },
   { icon: 'coffee', title: 'Coffee shop live', status: 'live', text: 'Counter till with call names, drink builder, barista screen, pickup board and a stamp card, tested end to end.' },
-  { icon: 'store', title: 'More food & retail', status: 'in-development', text: 'Pub & bar, juice center, hardware, sports and fruits & veggies on the same engines.' },
+  { icon: 'pub', title: 'Pub & bar live', status: 'live', text: 'Bar till with tabs and limits, happy hours that price themselves, and bottles and kegs counted by the pour.' },
+  { icon: 'juice', title: 'Juice center live', status: 'live', text: 'Juice counter with recipes by weight per size, fruit stock with use-by dates, waste by reason and combo deals.' },
+  { icon: 'fastfood', title: 'Fast food live', status: 'live', text: 'Quick-service counter and kiosk with meal deals, a split kitchen display and a pickup screen that calls numbers out loud.' },
+  { icon: 'store', title: 'More retail', status: 'in-development', text: 'Hardware, sports and fruits & veggies on the same retail engine.' },
   { icon: 'hotel', title: 'Hospitality & wholesale', status: 'coming-soon', text: 'Hotel front desk and folios; licence-checked liquor wholesale with routes.' },
   { icon: 'clinic', title: 'Healthcare', status: 'coming-soon', text: 'Clinics and hospitals with patient data in a separate, encrypted health database.' },
 ];
 
 export function Timeline() {
-  const [active, setActive] = useState(5);
+  const [active, setActive] = useState(8);
   const onKey = (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(STAGES.length - 1, a + 1)); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }

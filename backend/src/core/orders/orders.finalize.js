@@ -5,9 +5,15 @@ import { postCustomerLedger, recordCustomerVisit } from '../customers/customers.
 import { ordersRepository as repo } from './orders.repository.js';
 import { resolveStockLines, runOrderHooks } from './orders.hooks.js';
 
+/** A component (bundle item, modifier ingredient) goes through the engine hook too: a juice in a combo uses its recipe. */
+async function componentStock(tx, ctx, productId, variantId, quantity) {
+  return (await resolveStockLines(tx, ctx, { productId, variantId: variantId || null, quantity })) || [{ productId, quantity, viaRecipe: true }];
+}
+
 /**
  * What a sold line takes out of stock: engine hook (recipes) → bundle components → the product itself,
- * plus modifier ingredients ("extra cheese").
+ * plus modifier ingredients ("extra cheese"). Bundle components and modifier ingredients that have their own
+ * recipe (a combo's juice, chosen at a size) are resolved through the engine hook as well.
  */
 export async function stockComponents(tx, ctx, line, productsById) {
   const qty = Number(line.quantity);
@@ -16,10 +22,10 @@ export async function stockComponents(tx, ctx, line, productsById) {
   if (hooked) out.push(...hooked);
   else {
     const p = productsById.get(line.productId);
-    if (p?.kind === 'BUNDLE' && p.bundleItems.length) for (const b of p.bundleItems) out.push({ productId: b.productId, quantity: Number(b.quantity) * qty, viaRecipe: true });
+    if (p?.kind === 'BUNDLE' && p.bundleItems.length) for (const b of p.bundleItems) out.push(...await componentStock(tx, ctx, b.productId, b.variantId, Number(b.quantity) * qty));
     else if (p) out.push({ productId: p.id, variantKey: line.variantId || '', quantity: qty, self: true });
   }
-  for (const m of line.modifiers || []) if (m.ingredientProductId && m.ingredientQty) out.push({ productId: m.ingredientProductId, quantity: Number(m.ingredientQty) * qty, viaRecipe: true });
+  for (const m of line.modifiers || []) if (m.ingredientProductId && m.ingredientQty) out.push(...await componentStock(tx, ctx, m.ingredientProductId, m.ingredientVariantId, Number(m.ingredientQty) * qty));
   return out;
 }
 

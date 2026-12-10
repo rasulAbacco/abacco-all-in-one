@@ -11,7 +11,10 @@ import { useAuth } from '../../../../../shared/auth/AuthContext.jsx';
 /** Restaurant settings: table cleaning, courses, auto-gratuity, KDS alerts, dayparts, tip pool and reservations. */
 export function RestaurantSettingsPage() {
   const { ent } = useAuth();
-  const counter = !!ent?.typeConfig?.counterService;
+  const cs = ent?.typeConfig?.counterService;
+  // Counter service card: only the parts this platform uses (stamp card, tip prompt, cup labels).
+  const counter = !!(cs && (cs.stamps || cs.tipPrompt || cs.cupLabels));
+  const pickup = !!(ent?.typeConfig?.pickupScreen || ent?.typeConfig?.counterService?.pickupBoard);
   const settings = useFoodSettings();
   const save = useUpdateFoodSettings();
   const form = useForm({ resolver: zodResolver(settingsFormSchema) });
@@ -20,7 +23,7 @@ export function RestaurantSettingsPage() {
   if (settings.isLoading || !form.getValues('dayparts')) return <Spinner />;
   return (
     <form onSubmit={form.handleSubmit((v) => save.mutate(fromForm(v)))}>
-      <PageHeader title={ent?.labels?.foodSettings || 'Restaurant settings'} subtitle={counter ? 'Counter service, stamp card, tips, the barista screen and reports.' : 'How the floor, kitchen, tips and bookings work for this restaurant.'} actions={<Button type="submit" loading={save.isPending}>Save settings</Button>} />
+      <PageHeader title={ent?.labels?.foodSettings || 'Restaurant settings'} subtitle={cs?.stamps ? 'Counter service, stamp card, tips, the barista screen and reports.' : cs ? 'Counter service, the pickup screen, the kitchen display and reports.' : 'How the floor, kitchen, tips and bookings work for this restaurant.'} actions={<Button type="submit" loading={save.isPending}>Save settings</Button>} />
       {save.isSuccess && <p role="status" className="mb-3 rounded-xl bg-green-50 dark:bg-green-500/10 px-3 py-2 text-sm text-green-800 dark:text-green-300">Settings saved.</p>}
       <ErrorText error={save.error || settings.error} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -29,8 +32,20 @@ export function RestaurantSettingsPage() {
             <div className="grid grid-cols-2 gap-3">
               {ent.typeConfig.counterService.stamps && <div className="col-span-2"><CheckboxField form={form} name="counter.stampsEnabled" label="Stamp card: one stamp per drink, then a free drink" /></div>}
               {ent.typeConfig.counterService.stamps && <Field form={form} name="counter.stampsRequired" label="Stamps for a free drink" type="number" />}
-              <Field form={form} name="counter.tipPercentsText" label="Tip choices %" hint="Up to 4, e.g. 10, 15, 20. Empty = no tip prompt." />
-              <div className="col-span-2"><CheckboxField form={form} name="counter.autoPrintLabels" label="Print cup labels after every sale" /></div>
+              {cs.tipPrompt && <Field form={form} name="counter.tipPercentsText" label="Tip choices %" hint="Up to 4, e.g. 10, 15, 20. Empty = no tip prompt." />}
+              {cs.cupLabels && <div className="col-span-2"><CheckboxField form={form} name="counter.autoPrintLabels" label="Print cup labels after every sale" /></div>}
+            </div>
+          </Card>
+        )}
+        {pickup && (
+          <Card title="Pickup screen">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><CheckboxField form={form} name="pickup.chime" label="Chime when an order number turns ready" /></div>
+              <div className="col-span-2"><CheckboxField form={form} name="pickup.announce" label="Speak the order number (voice call-out)" /></div>
+              <div className="col-span-2"><CheckboxField form={form} name="pickup.showNames" label="Show first names next to numbers" /></div>
+              <Field form={form} name="pickup.clearReadyAfterMinutes" label="Ready numbers stay up (min)" type="number" hint="0 = until collected." />
+              <Field form={form} name="pickup.headline" label="Headline on the screen" placeholder="Order status" />
+              <Field className="col-span-2" form={form} name="pickup.voiceTemplate" label="Words spoken" hint="{number} = order number, {name} = “, Sam” when names are on." />
             </div>
           </Card>
         )}

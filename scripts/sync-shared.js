@@ -14,6 +14,12 @@ const pairs = [
   ['backend/src/shared/config/modules.js', 'frontend/src/shared/config/modules.js'],
   // Seeded plan prices: the marketing pricing page's fallback when the public plan list cannot be loaded.
   ['backend/src/shared/config/plans.js', 'frontend/src/shared/config/plans.js'],
+  // Pub & bar: happy-hour windows and prices, bottle / keg measures (till preview and bar stock screens).
+  ['backend/src/engines/food/bar/bar.rules.js', 'frontend/src/engines/food/modules/bar/utils/bar.rules.js'],
+  // Juice center: use-by / freshness, waste reasons, combo checks and savings (fruit stock, combo builder, waste screens).
+  ['backend/src/engines/food/juice/juice.rules.js', 'frontend/src/engines/food/modules/juice/utils/juice.rules.js'],
+  // Pickup screen: which orders get a number and show, stage, call-out words, customer columns (pickup screens).
+  ['backend/src/engines/food/pickup/pickup.rules.js', 'frontend/src/engines/food/modules/pickup/utils/pickup.rules.js'],
 ];
 // --check: fail (CI) instead of copying when a frontend copy differs from the backend source.
 if (process.argv.includes('--check')) {

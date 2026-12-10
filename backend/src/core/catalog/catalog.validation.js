@@ -32,6 +32,6 @@ export const availabilityBody = z.object({ isAvailable: z.boolean() });
 export const variantBody = z.object({ name: z.string().trim().min(1).max(60), sku: z.string().max(60).nullable().optional(), barcode: z.string().max(40).nullable().optional(), priceCents: cents, costCents: cents.default(0), attributes: z.record(z.any()).default({}), isActive: z.boolean().default(true) });
 export const modifierGroupBody = z.object({
   name: z.string().trim().min(1).max(60), minSelect: z.number().int().min(0).max(20).default(0), maxSelect: z.number().int().min(1).max(20).default(1), isActive: z.boolean().default(true),
-  modifiers: z.array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(60), priceCents: z.number().int().min(-1e7).max(1e7).default(0), ingredientProductId: z.string().uuid().nullable().optional(), ingredientQty: z.number().min(0).nullable().optional(), isActive: z.boolean().default(true) })).max(50),
+  modifiers: z.array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(60), priceCents: z.number().int().min(-1e7).max(1e7).default(0), ingredientProductId: z.string().uuid().nullable().optional(), ingredientQty: z.number().min(0).nullable().optional(), ingredientVariantId: z.string().uuid().nullable().optional(), isActive: z.boolean().default(true) })).max(50),
 });
 export const lookupQuery = z.object({ code: z.string().trim().min(1).max(60) });

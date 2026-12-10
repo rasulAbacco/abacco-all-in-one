@@ -12,12 +12,13 @@ import { provisionBusiness } from './provisioning.service.js';
 import { assertPlatformOpen, canChoosePlatform } from './platformAvailability.js';
 import { planFitsBusiness } from '../subscriptions/entitlements.js';
 import { paymentsInfo, sellablePlans } from '../subscriptions/checkout.service.js';
+import { catalogSampleService } from '../catalog/catalog.sample.service.js';
 
 const hashBody = (body) => createHash('sha256').update(JSON.stringify(body ?? {})).digest('hex');
 
 export const businessesService = {
   /**
-   * "Add business" catalogue for the owner: the 14 platforms (config + Platform Admin availability), the paid plans
+   * "Add business" catalogue for the owner: the 15 platforms (config + Platform Admin availability), the paid plans
    * each one can buy, trial length and whether online payment (Stripe) is configured.
    */
   async catalog(auth) {
@@ -42,7 +43,7 @@ export const businessesService = {
   async create(auth, input, requestKey) {
     if (!auth.isOwner) throw new ForbiddenError('Only the Super Admin can add businesses.');
     if (requestKey && !/^[\w:.-]{8,128}$/.test(requestKey)) throw new ValidationError({ 'Idempotency-Key': ['Invalid format.'] });
-    const { planKey, interval, ...fields } = input;
+    const { planKey, interval, sampleData = true, ...fields } = input;
     assertPlatformOpen(fields.type);
     if (planKey) {
       const type = BUSINESS_TYPES[fields.type];
@@ -75,6 +76,8 @@ export const businessesService = {
       throw err;
     }
     invalidateTenantContext();
+    // Starter menu / products for the platform (its own transaction; never blocks the new business).
+    if (sampleData) await catalogSampleService.loadForNewBusiness(business.id, { userId: auth.userId });
     return { data: business, replayed: false };
   },
 

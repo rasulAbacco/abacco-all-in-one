@@ -47,6 +47,8 @@ export const orderingService = {
         ...o, totalCents: Number(o.totalCents), paidCents: Number(o.paidCents), kitchenStatus,
         itemCount: Math.round(lines.reduce((n, l) => n + Number(l.quantity), 0) * 1000) / 1000,
         unsentCount: lines.filter((l) => !l.sentAt).length,
+        // Pickup screen: the short order number of the day the customer is called by (takeaway / kiosk orders).
+        callNumber: meta?.callout?.number ?? null,
         // Kiosk / table QR: where it came from, the guest's table tent and whether it is waiting to be paid at the counter.
         selfOrder: meta?.selfOrder ? { source: meta.selfOrder.source, tent: meta.selfOrder.tent ?? null, payAt: meta.selfOrder.payAt ?? null, device: meta.selfOrder.deviceName ?? null, upiClaimed: meta.selfOrder.payment?.provider === 'upi' && meta.selfOrder.payment?.status === 'claimed' } : null,
       });

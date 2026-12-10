@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Abacco All-in-One web app: one SPA for all 14 platforms (lazy engine bundles) plus the hidden Platform Admin.",
+  "description": "Abacco All-in-One web app: one SPA for all 15 platforms (lazy engine bundles) plus the hidden Platform Admin.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

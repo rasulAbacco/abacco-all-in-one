@@ -6,3 +6,4 @@ export { MenuGrid } from './components/MenuGrid.jsx';
 export { ModifierModal } from './components/ModifierModal.jsx';
 export { CustomerPicker } from './components/CustomerPicker.jsx';
 export { useMenuAvailability } from './hooks/useRestaurantOrder.js';
+export { useIdCheck } from './hooks/useIdCheck.jsx';

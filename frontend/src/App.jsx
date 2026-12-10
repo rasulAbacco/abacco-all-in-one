@@ -12,6 +12,10 @@ import { RESOURCES } from './pages/back-office/resources.js';
 import { QueryProvider, TenantCacheGuard } from './app/providers/QueryProvider.jsx';
 import { restaurantRoutes } from './engines/food/platforms/restaurant/index.js';
 import { coffeeShopRoutes } from './engines/food/platforms/coffee-shop/index.js';
+import { pubBarRoutes } from './engines/food/platforms/pub-bar/index.js';
+import { juiceCenterRoutes } from './engines/food/platforms/juice-center/index.js';
+import { fastFoodRoutes } from './engines/food/platforms/fast-food/index.js';
+import { pickupRoutes } from './engines/food/modules/pickup/index.js';
 import { businessesRoutes } from './core/businesses/index.js';
 import { subscriptionsRoutes } from './core/subscriptions/index.js';
 import { catalogRoutes } from './core/catalog/index.js';
@@ -61,9 +65,13 @@ const RESOURCE_ROUTES = {
 
 /** Food-engine screens (lazy chunks): full-screen tills / kitchen boards, and back-office pages inside the shell. */
 const FOOD_POS = restaurantRoutes.find((r) => r.path === '/pos').element;
-/** Counter-service till (Coffee shop: pay first, call numbers, stamp card), for platforms whose config has counterService. */
+/** Counter-service till (Coffee shop, Juice center, Fast food: pay first, order numbers, stamp card), for platforms whose config has counterService. */
 const COUNTER_POS = coffeeShopRoutes.find((r) => r.path === '/pos').element;
-const FOOD_ROUTES = [...restaurantRoutes, ...coffeeShopRoutes.filter((r) => r.path !== '/pos')];
+/** Bar till (Pub & bar: tab rail, happy hour; tables open the restaurant POS), for platforms whose config has barService. */
+const BAR_POS = pubBarRoutes.find((r) => r.path === '/pos').element;
+// Pickup screen (customer order-status TV + staff pickup counter): every food platform whose config has pickupScreen.
+const FOOD_ROUTES = [...restaurantRoutes, ...coffeeShopRoutes.filter((r) => r.path !== '/pos'), ...pubBarRoutes.filter((r) => r.path !== '/pos'), ...juiceCenterRoutes,
+  ...fastFoodRoutes.filter((r) => !pickupRoutes.includes(r)), ...pickupRoutes];
 const FOOD_FULL = FOOD_ROUTES.filter((r) => r.layout === 'full' && r.path !== '/pos');
 const FOOD_SHELL = FOOD_ROUTES.filter((r) => r.layout === 'shell');
 /** Core screens a food business sees as an engine screen instead (Products → menu cards grouped by category). */
@@ -97,6 +105,7 @@ function Pos() {
   const mode = ent.typeConfig?.posMode;
   if (mode === 'retail') return <RetailPos />;
   if (mode === 'counter' && ent.typeConfig?.counterService) return COUNTER_POS;
+  if (mode === 'restaurant' && ent.typeConfig?.barService) return BAR_POS;
   if (mode === 'restaurant' || mode === 'counter') return FOOD_POS;
   return <Navigate to="/dashboard" replace />;
 }

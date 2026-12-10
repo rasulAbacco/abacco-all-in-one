@@ -3,28 +3,35 @@ import { registerDashboardWidget } from '../../core/dashboard/dashboard.service.
 import { registerSnapshotSection } from '../../sync/sync.service.js';
 import { assertTableAvailable, occupyTable, releaseTable } from './tables/tables.service.js';
 import { assertLineStations, cancelTicketItem, createTicketsForLines, splitTicketsForLines } from './kitchen/kitchen.service.js';
-import { explodeRecipe } from './recipes/recipes.service.js';
-import { enforceAgeCheck } from './bar/bar.service.js';
+import { saleComponents } from './recipes/recipes.service.js';
+import { applyHappyHour, enforceAgeCheck, enforceTabLimit } from './bar/bar.service.js';
 import { enforceMenuAvailability, restoreLimits } from './menu/menu.service.js';
 import { fireSelfOrderOnPay } from './kiosk/kiosk.service.js';
-import { applyStampReward, assignCallNumber, earnStamps, reverseStamps } from './counter/counter.service.js';
+import { applyStampReward, earnStamps, reverseStamps } from './counter/counter.service.js';
+import { assignCallNumber } from './pickup/pickup.service.js';
 
 /** Food engine extensions of the core sale lifecycle (core never imports this file). */
 export function registerFoodHooks() {
   registerOrderHook('beforeCreate', 'food', (tx, ctx, input) => assertTableAvailable(tx, ctx, input));
-  // Counter service (Coffee shop): call number + name on every counter order, stamp card earn / reward / reversal.
+  // Pickup screen: a daily order number + name on every counter / takeaway / kiosk order (platform config pickupScreen).
+  // Counter service (Coffee shop): stamp card earn / reward / reversal.
   registerOrderHook('beforeCreate', 'food', (tx, ctx, input) => assignCallNumber(tx, ctx, input));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => applyStampReward(tx, ctx, order, lines));
   registerOrderHook('afterPaid', 'food', (tx, ctx, order) => earnStamps(tx, ctx, order));
   registerOrderHook('afterVoid', 'food', (tx, ctx, order) => reverseStamps(tx, ctx, order));
   registerOrderHook('afterCreate', 'food', (tx, ctx, order) => occupyTable(tx, ctx, order));
+  // Pub & bar: happy-hour price locked on each line when ordered; tab limit (manager approval past it).
+  registerOrderHook('priceLines', 'food', (tx, ctx, order, lines) => applyHappyHour(tx, ctx, order, lines));
+  registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => enforceTabLimit(tx, ctx, order, lines));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => enforceAgeCheck(tx, ctx, order, lines));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => enforceMenuAvailability(tx, ctx, order, lines));
   registerOrderHook('afterLinesAdded', 'food', (tx, ctx, order, lines) => assertLineStations(tx, ctx, order, lines));
   registerOrderHook('afterSend', 'food', (tx, ctx, order, lines) => (ctx.modules?.includes('kds') ? createTicketsForLines(tx, ctx, order, lines) : null));
   registerOrderHook('afterLineVoid', 'food', (tx, ctx, order, line) => (line.sentAt ? cancelTicketItem(tx, ctx, order, line) : null));
   registerOrderHook('afterLineVoid', 'food', (tx, ctx, _order, line) => restoreLimits(tx, ctx, [line]));
-  registerOrderHook('stockLines', 'food', (tx, ctx, line) => (ctx.modules?.includes('recipes') ? explodeRecipe(tx, ctx, line) : null));
+  // Recipes: a made-to-order item comes off stock as its ingredients (by weight / volume, per size); an item kept in
+  // stock (cold-pressed bottle) as itself. Also used for combo choices and bundle contents.
+  registerOrderHook('stockLines', 'food', (tx, ctx, line) => (ctx.modules?.includes('recipes') ? saleComponents(tx, ctx, line) : null));
   registerOrderHook('afterPaid', 'food', (tx, ctx, order) => releaseTable(tx, ctx, order));
   // Pay-at-counter kiosk orders go to the kitchen when the cashier takes the payment (kiosk setting "after payment").
   registerOrderHook('afterPaid', 'food', (tx, ctx, order) => (ctx.modules?.includes('kds') ? fireSelfOrderOnPay(tx, ctx, order) : null));

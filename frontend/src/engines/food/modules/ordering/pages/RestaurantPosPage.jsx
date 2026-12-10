@@ -35,6 +35,8 @@ import { MoveItemsModal } from '../components/MoveItemsModal.jsx';
 import { KITCHEN_FIRST, readyToBill } from '../utils/kitchenStage.js';
 import { TaxSetupNotice } from '../../../../../shared/pos/TaxSetupNotice.jsx';
 import { taxRowLabel } from '../../../../../shared/utils/taxTerms.js';
+import { PickupStrip } from '../../pickup/components/PickupStrip.jsx';
+import { hasPickupScreen } from '../../pickup/utils/pickup.rules.js';
 
 const SELLABLE = ['MENU_ITEM', 'GOODS', 'BUNDLE'];
 const OPEN_STATUSES = ['OPEN', 'HELD', 'PARTIALLY_PAID'];
@@ -83,6 +85,9 @@ export function RestaurantPosPage() {
   const [viewTableId, setViewTableId] = useState(null);
   const [kotNo, setKotNo] = useState('');
   const [moveFrom, setMoveFrom] = useState(null); // { orderId, table }
+  const [sentNote, setSentNote] = useState(null); // { callNumber, name, number }: takeaway just sent to the kitchen
+  const pickupOn = hasPickupScreen(ent.typeConfig);
+  useEffect(() => { if (!sentNote) return undefined; const t = setTimeout(() => setSentNote(null), 15_000); return () => clearTimeout(t); }, [sentNote]);
   const qc = useQueryClient();
   const stationsQ = useQuery({ queryKey: ['food', 'kitchen', 'stations'], queryFn: orderingApi.stations, enabled: hasModule('kds'), staleTime: 5 * 60_000 });
   const stations = (stationsQ.data || []).filter((st) => st.isActive !== false && st.kind !== 'expo');
@@ -193,20 +198,24 @@ export function RestaurantPosPage() {
   const save = useMutation({
     mutationFn: async ({ send }) => {
       let id = orderId;
+      let created = null;
       if (!id && s.orderType === 'DINE_IN') {
         if (!s.tableId) throw new Error('Pick a table first.');
         id = (await tablesApi.open({ id: s.tableId, guests: Number(guests) || 1, customerId: s.customer?.id })).id;
       } else if (!id) {
-        id = (await orderingApi.create({ orderType: s.orderType, holdLabel: tabName || undefined, customerId: s.customer?.id, customerName: tabName || s.customer?.name || undefined, customerPhone: s.customer?.phone || undefined })).id;
+        created = await orderingApi.create({ orderType: s.orderType, holdLabel: tabName || undefined, customerId: s.customer?.id, customerName: tabName || s.customer?.name || undefined, customerPhone: s.customer?.phone || undefined });
+        id = created.id;
       }
       const lines = linesForApi();
       s.setOrderId(id); // the bill exists now, even if adding the items still needs an ID check or a manager
       const data = await idCheck.run(() => override.run((headers) => orderingApi.addLines({ id, lines, sendToKitchen: send, headers })), { orderId: id });
-      return { id, data, toTables: kitchenFirst && send };
+      return { id, data, toTables: kitchenFirst && send, callout: send ? (created?.meta?.callout || o?.meta?.callout || null) : null, number: created?.number || o?.number };
     },
     onMutate: () => setError(null),
-    onSuccess: ({ id, data, toTables }) => {
+    onSuccess: ({ id, data, toTables, callout, number }) => {
       s.clearDraft(); refresh(id, data);
+      // Takeaway with a pickup number: tell the cashier the number to give the customer (it is on the pickup screen).
+      if (callout?.number && toTables) setSentNote({ callNumber: callout.number, name: callout.name, number });
       qc.invalidateQueries({ queryKey: ['orders', 'open', 'pos'] });
       // Takeaway / delivery: back to the Table View, where the order now shows as a card with its kitchen status.
       if (toTables) { setTabName(''); backToTables(); } else s.setOrderId(id);
@@ -287,6 +296,13 @@ export function RestaurantPosPage() {
       {showTables ? (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {(error || floor.error) && <div className="px-5 pt-3"><ErrorText error={error || floor.error} /></div>}
+          {sentNote && (
+            <div role="status" data-testid="pickup-sent-note" className="mx-5 mt-3 flex items-center gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+              <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-xl font-black tabular-nums text-white">#{sentNote.callNumber}</span>
+              <span>Sent to the kitchen. Give the customer <b>order number {sentNote.callNumber}</b>{sentNote.name ? ` (${sentNote.name})` : ''}. It shows on the pickup screen and is called out when the kitchen marks it ready.</span>
+              <button type="button" className="ml-auto text-xs font-semibold underline" onClick={() => setSentNote(null)}>Dismiss</button>
+            </div>
+          )}
           <TableView areas={floor.data || []} tables={tables} openOrders={openOrders.data || []} orderTypes={orderTypes} currency={cur}
             canManageFloor={can('food.floor.manage')} canMove={can('food.table.manage')} hasReservations={hasModule('reservations')}
             onServe={hasModule('kds') && (can('food.kds.update') || can('food.table.manage')) ? (b) => serve.mutate(b) : undefined} servingId={serve.isPending ? serve.variables?.id : null}
@@ -294,6 +310,7 @@ export function RestaurantPosPage() {
             onPrint={(id) => prebill.mutate(id, { onError: fail })} printingId={prebill.isPending ? prebill.variables : null}
             onRefresh={() => { floor.refetch(); openOrders.refetch(); }} refreshing={floor.isFetching}
             onAddTable={() => nav('/floor-plan')} onReservations={() => nav('/reservations')} />
+          {pickupOn && <PickupStrip />}
         </div>
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -305,7 +322,8 @@ export function RestaurantPosPage() {
                 <div className="flex items-center gap-2">
                   {hasTables && <button type="button" className={`${toolBtn} h-7 px-2 text-xs`} onClick={backToTables}><Icon name="back" className="h-3.5 w-3.5" />Tables</button>}
                   <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Order ticket</span>
-                  <span className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${o ? 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200' : 'bg-[var(--brand)]/15 text-[var(--brand)]'}`}>{o ? o.number : 'NEW'}</span>
+                  {o?.meta?.callout?.number && <span className="ml-auto rounded-md bg-[var(--brand)] px-2 py-0.5 text-sm font-black tabular-nums text-white" title="Order number on the pickup screen" data-testid="ticket-call-number">#{o.meta.callout.number}</span>}
+                  <span className={`${o?.meta?.callout?.number ? '' : 'ml-auto '}rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${o ? 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200' : 'bg-[var(--brand)]/15 text-[var(--brand)]'}`}>{o ? o.number : 'NEW'}</span>
                 </div>
                 {orderTypes.length > 1 && (
                   <div className="grid gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-white/5" style={{ gridTemplateColumns: `repeat(${orderTypes.length}, minmax(0, 1fr))` }} role="tablist" aria-label="Order type">
@@ -360,6 +378,7 @@ export function RestaurantPosPage() {
               </div>
             </aside>
           </div>
+          {pickupOn && <PickupStrip />}
         </div>
       )}
       {moveFrom && <MoveItemsModal orderId={moveFrom.orderId} table={moveFrom.table} tables={tables} currency={cur} onClose={() => setMoveFrom(null)} onMoved={onMoved} />}

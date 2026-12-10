@@ -5,7 +5,7 @@ import { BUSINESS_TYPES, ENGINES } from '../../shared/config/businessTypes.js';
 import { invalidateTenantContext } from '../../core/businesses/tenantContext.service.js';
 import { platformAudit } from '../shared/platformAudit.js';
 
-/** Platforms (the 14 business types), engines, modules catalogue and plans. */
+/** Platforms (the 15 business types), engines, modules catalogue and plans. */
 export const platformCatalogService = {
   platforms: () => withSystem(async (tx) => {
     const rows = await tx.platformDefinition.findMany({ orderBy: { key: 'asc' } });

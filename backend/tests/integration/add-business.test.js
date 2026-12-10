@@ -15,7 +15,7 @@ describe('Add business (no Stripe keys: trial fallback)', () => {
     admin = await login(email, 'Admin!234xyz', owner.businessId);
   });
 
-  it('catalogue lists all 14 platforms with plans from config, and reports payments off', async () => {
+  it('catalogue lists all 15 platforms with plans from config, and reports payments off', async () => {
     const r = await owner.get('/api/v1/businesses/catalog');
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const { platforms, payments, canAdd, trialDays } = r.body.data;
@@ -44,7 +44,7 @@ describe('Add business (no Stripe keys: trial fallback)', () => {
 
   it('creates the business on the free trial, idempotently, and the owner can switch to it without signing in again', async () => {
     const key = randomUUID();
-    const body = { type: 'SUPERMARKET', name: `Corner Mart ${Date.now()}`, planKey: 'retail-pro', interval: 'MONTHLY' };
+    const body = { type: 'SUPERMARKET', name: `Corner Mart ${Date.now()}`, planKey: 'retail-pro', interval: 'MONTHLY', sampleData: false };
     const created = await owner.post('/api/v1/businesses').set('Idempotency-Key', key).send(body);
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const biz = created.body.data;
@@ -75,6 +75,18 @@ describe('Add business (no Stripe keys: trial fallback)', () => {
     // Only the US grocery deposit / bag-fee items it was provisioned with; nothing from the first tenant.
     expect(products.body.data.filter((p) => !p.attributes?.role)).toEqual([]);
     expect(products.body.data.map((p) => p.sku).sort()).toEqual(['BAGFEE', 'DEP05', 'DEP10']);
+  });
+
+  it('a new business starts with the platform sample menu unless the owner unticks it', async () => {
+    const created = await owner.post('/api/v1/businesses').set('Idempotency-Key', randomUUID()).send({ type: 'COFFEE_SHOP', name: `Bean Bar ${Date.now()}` });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const cafe = client({ ...owner, businessId: created.body.data.id });
+    const pos = await cafe.get('/api/v1/catalog/pos');
+    expect(pos.status, JSON.stringify(pos.body)).toBe(200);
+    expect(pos.body.data.products.filter((p) => p.attributes?.seed === 'coffee-shop').length).toBeGreaterThanOrEqual(50);
+    const info = await cafe.get('/api/v1/catalog/sample-data');
+    expect(info.body.data).toMatchObject({ available: true, platform: 'Coffee shop' });
+    expect(info.body.data.loaded).toBe(info.body.data.items);
   });
 
   it('upgrade options list the right plans, and checkout says payments are not set up', async () => {

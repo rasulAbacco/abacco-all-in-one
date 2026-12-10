@@ -12,5 +12,7 @@ describe('add business form', () => {
   it('builds the API body: trims, drops empties, sends the paid plan only', () => {
     expect(toCreateBody(base)).toEqual({ type: 'SUPERMARKET', name: 'Corner Mart', timezone: 'America/New_York', planKey: 'retail-pro', interval: 'YEARLY' });
     expect(toCreateBody({ ...base, planKey: 'trial' })).toEqual({ type: 'SUPERMARKET', name: 'Corner Mart', timezone: 'America/New_York' });
+    expect(toCreateBody({ ...base, planKey: 'trial', sampleData: true })).not.toHaveProperty('sampleData');
+    expect(toCreateBody({ ...base, planKey: 'trial', sampleData: false })).toMatchObject({ sampleData: false });
   });
 });

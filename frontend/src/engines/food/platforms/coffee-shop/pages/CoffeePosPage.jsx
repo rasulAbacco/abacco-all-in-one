@@ -148,7 +148,7 @@ export function CoffeePosPage() {
               {cfg.callNumbers && (
                 <label className="flex items-center gap-2 text-xs">
                   <span className="w-[72px] shrink-0 font-medium uppercase tracking-wide text-slate-400">Name</span>
-                  <input aria-label="Name to call" placeholder="Name for the cup" maxLength={30} className={inputCls} value={s.callName} onChange={(e) => s.setCallName(e.target.value)} />
+                  <input aria-label="Name to call" placeholder={ent.labels?.callName || 'Name for the cup'} maxLength={30} className={inputCls} value={s.callName} onChange={(e) => s.setCallName(e.target.value)} />
                 </label>
               )}
               <div className="flex items-center gap-2 text-xs">
@@ -180,7 +180,7 @@ export function CoffeePosPage() {
                   )}
                 </li>
               ))}
-              {!s.draft.length && <li className="px-3 py-8 text-center text-sm text-slate-500 dark:text-slate-400">Tap a drink to start the order.</li>}
+              {!s.draft.length && <li className="px-3 py-8 text-center text-sm text-slate-500 dark:text-slate-400">{ent.labels?.emptyTicket || 'Tap a drink to start the order.'}</li>}
             </ul>
             <dl className="space-y-0.5 border-t border-slate-200 px-3 py-2 text-[13px] text-slate-600 dark:border-white/10 dark:text-slate-300">
               <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{money(preview.subtotalCents, cur)}</dd></div>

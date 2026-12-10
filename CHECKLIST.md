@@ -110,7 +110,39 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 - Needs partner access: live EBT/eWIC authorisation (payment processor), Instacart/DoorDash/Uber Eats partner APIs (their own order formats map onto the Abacco signed order format; no partner credentials yet)
 
 ## Stage 6 — Other twelve platforms (basic)
-- [~] Pub & bar, juice center — backend via food engine; UI via Restaurant POS (tabs, counter charge) builds, not browser-tested
+- [x] Fast food — 15th platform, approved by Abacco 2026-12-09 (spec said 14), see docs/modules/fast-food.md. No migration (pickup state in `orders.meta`, settings in `food_settings`):
+  - Config only (`FAST_FOOD`: counter POS from the Coffee shop, `comboDeals` meal deals from the Juice center combo builder, KDS, kiosk, recipes, waste, food safety, `pickupScreen`); Grill / Fryer / Drinks & desserts stations; no tables
+  - New role Crew member (`CREW`) and permission `food.pickup.manage` (new businesses only); food plans are engine-wide, no plan change
+  - Catalog seed (55 items, ₹) and demo menu with recipes and three meal deals (Burger Meal, Bucket Meal, Kids Meal)
+  - Marketing site: Fast food Live on Industries and Platforms, timeline, Help and Register copy
+- [x] Pickup screen (order-number calling), shared food-engine feature, see docs/modules/pickup-screen.md:
+  - Short daily order numbers per business (`call:<day>` sequence, business time zone) on every order that shows; kiosk "your number" is the same number
+  - Customer TV `/pickup` with its own layout (`layouts/PickupLayout.jsx`): Preparing → Ready · please collect, full-screen call-out banner, chime and spoken number (one after another), ready numbers time out, first names only, sound / full-screen buttons
+  - Staff pickup counter `/pickup/counter`: Ready (bumps the KDS), Call again, Collected, back to preparing, find by number
+  - Driven by KDS bump: `pickup.ready` / `pickup.collected` / `pickup.called` / `pickup.recalled` outbox events over Socket.IO, 4 s polling fallback
+  - On for Fast food, Coffee shop (replaces the old pickup board; old URLs kept), Juice center, Restaurant (takeaway / pickup and kiosk orders; table and delivery orders never), Pub & bar (takeaway only). Off for hotel, retail and health
+  - Settings card "Pickup screen": chime, voice, names, ready time-out, headline, words spoken
+  - Verified: backend 300 (new `fast-food.workflow.test.js` 6; coffee and self-order tests updated for numbered Restaurant takeaway and kiosk orders), frontend 168 (pickup rules, call-out queue, navigation), lint clean on changed code (3 older errors in kiosk files remain), build; screenshots of the TV, call-out and counter on a seeded demo
+  - Not built: device-code sign-in for the TV, SMS "order ready", drive-thru screen, languages other than English for the voice
+- [x] Juice center — full platform (2026-12-09), see docs/modules/juice-center.md. Needs `npm run db:migrate` (migration `20261209150000_juice_center`):
+  - Counter POS shared with the Coffee shop (call names and numbers, sizes, boosters, tip prompt, stamp card, pickup board, cup labels); juice screen on the KDS
+  - Fresh produce by weight (kg or each) with shelf life; every delivery is a batch with a use-by date (typed or from shelf life), used first-to-expire; fruit stock screen with Use first and value at risk
+  - Recipes by weight per size (Large Fresh Orange = 900 g oranges); boosters take their stock; cold-pressed bottles from production runs come off as bottles (their fruit came off when made)
+  - Waste by reason (spoiled, past use-by, bruised, dropped, made too much, quality) against a delivery; one-tap write-off of everything past its use-by
+  - Combo deals: deal price + choice slots (one group per pick, item at a size, upcharges), combo builder; each pick's recipe comes off stock; new core field `modifiers.ingredient_variant_id`, and bundle / modifier components now go through the engine stock hook
+  - Juice reports: fruit used vs wasted and waste %, waste by reason, sales by size, top items, combos with picks and customer saving
+  - New role Juice maker (`JUICER`), permissions `food.combo.manage`, `food.produce.manage` (new businesses only)
+  - Verified: backend 293 (new `juice-center.workflow.test.js` 7), frontend 151, lint clean on changed code, build; browser `juice-center.mjs` 11/11 on a fresh demo database; regression `coffee-shop.mjs` 10/10, `restaurant-billing.mjs` 9/9, `smoke.mjs` 9/10 (the Platform Admin step stops at two-factor set-up in that test environment; not related to this change)
+  - Marketing site: Juice center now Live
+  - Not built: yield tests per kg, cleanse packs / subscriptions, delivery-app menus, recipe card for combos on the juice screen
+- [x] Pub & bar — full platform (2026-12-09), see docs/modules/pub-bar.md. Needs `npm run db:migrate` (migration `20261209120000_pub_bar`):
+  - Bar till: tab rail, open tab (name, card on file, pre-auth, limit), rounds, Same again, Hold / Resume, Close tab, Pay now; table view still there
+  - Tab limits with manager override (`food.tab.overlimit`)
+  - Happy hour: time rules (days, overnight, % off / amount off / fixed), price locked per line through the new core `priceLines` order hook, report
+  - Stock by measure: bottles and kegs in litres (1 ml), pours as variants with ml recipes, kegs (tap / change / ran out, loss as waste), bar count with variance at cost, bar stock report
+  - Verified: backend 286 (new `pub-bar.workflow.test.js` 9), frontend 144, lint clean, build; not browser-tested
+  - Marketing site: Pub & bar now Live
+  - Known: pours on open tabs come off stock when paid; new Bartender permissions only for new businesses
 - [x] Coffee shop — full platform (2026-12-07), see docs/modules/coffee-shop.md. Needs `npm run db:migrate` (migration `20261207120000_customer_stamp_card`):
   - Counter POS: pay first, call name + daily call number on receipt, KDS ticket and pickup board; tip prompt (10/15/20 %, custom, none); "the usual" from the customer's last orders; cup labels via Bridge `POST /print/labels` or browser print
   - Drink builder: sizes with recipe per size, milk / syrup / extra-shot upcharges that take stock, hot / iced / blended
@@ -154,5 +186,13 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 ## Public marketing website (2026-12-07)
 - [x] Public site inside the same app: Home, About, Platforms, Industries, Features, Help, Pricing, Why choose us, Sign In (`frontend/src/core/marketing`, `frontend/src/layouts/PublicLayout.jsx`; docs/modules/marketing-site.md). `/` is now the public home page; the app shell is a pathless layout so every app URL is unchanged; PWA start_url `/dashboard`
 - [x] Sign In reuses AuthContext (same login, MFA, refresh cookie, entitlements); returns to the page the user was sent from, else /dashboard; signed-in visitors to /login go straight to the app
-- [x] Platform status from config (Live: Restaurant, Supermarket, Coffee shop since 2026-12-07; In development: 5; Coming soon: 6); pricing from new public `GET /api/v1/public/plans` (visitor-safe fields) with seeded fallback (`shared/config/plans.js`, synced)
+- [x] Platform status from config (Live: Restaurant, Supermarket, Coffee shop since 2026-12-07, Pub & bar and Juice center since 2026-12-09, Fast food since 2026-12-09; In development: 3; Coming soon: 6); pricing from new public `GET /api/v1/public/plans` (visitor-safe fields) with seeded fallback (`shared/config/plans.js`, synced)
 - [x] Verified: frontend 113 tests, backend 267 tests (new `public-plans.test.js`), lint clean, build; browser 37/37 (all 8 pages light + dark, theme toggle, mobile 390 px menu and no overflow, protected routes redirect to sign in, login + business pick, reload keeps the session, /login when signed in, 7 app routes), `smoke.mjs` 13/13
+
+## Sample menus / products for every built platform (2026-12-09)
+- [x] One loader for all sample data: `backend/src/core/catalog/sampleCatalog.js` (data: `backend/prisma/seed/catalog/data/<platform>.seed.js`); idempotent, tenant-scoped, never edits or deletes; items carry `attributes.seed`
+- [x] Used by `npm run db:seed` (demo businesses), `npm run seed:catalog`, Add business (new "Start with a sample menu" tick box, on by default) and the "Load sample menu" button (Menu page for food, Products page for retail / special; `GET|POST /api/v1/catalog/sample-data`)
+- [x] Pub & bar: 54 items, 18 bottles / kegs in litres with sizes, every pour by measure (30 / 60 ml pegs, 330 / 500 ml / pitcher), 4 kegs tapped, 2 happy hours. Juice center: 51 items, fruit and vegetables in kg with shelf lives and dated batches, recipes per size by weight. Coffee shop and Fast food: recipes per size, extras take stock
+- [x] Non-INR businesses get tidy local sample prices (`SAMPLE_PRICE_DIVISOR`) instead of being skipped
+- [x] **Rule for every new platform build:** add `prisma/seed/catalog/data/<slug>.seed.js` with 50+ items (and its recipes / stock where the platform uses them). `catalog-seed.test.js` fails for any `launch: 'full'` platform without one
+- [x] Verified: backend 306 tests, frontend 170 tests, frontend lint and build; `npm run db:seed` loads 626 sample items into the 15 demo businesses

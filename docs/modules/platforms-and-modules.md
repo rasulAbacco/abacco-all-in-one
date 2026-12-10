@@ -1,6 +1,6 @@
 # Platforms and modules
 
-Generated from `backend/src/shared/config/businessTypes.js` and `modules.js` (the single source of truth, copied to the frontend by `scripts/sync-shared.js`). A platform is configuration: engine, theme, POS mode, order types, labels and default modules. Plans decide which modules a subscription may enable.
+Generated from `backend/src/shared/config/businessTypes.js` and `modules.js` (the single source of truth, copied to the frontend by `scripts/sync-shared.js`). A platform is configuration: engine, theme, POS mode, order types, labels and default modules (plus food-engine feature flags: `counterService`, `barService`, `juiceService`, `comboDeals`, `pickupScreen`; see fast-food.md and pickup-screen.md). Plans decide which modules a subscription may enable.
 
 | Platform | Key | Engine | Scope | POS mode | Order types | Default modules |
 |---|---|---|---|---|---|---|
@@ -8,6 +8,7 @@ Generated from `backend/src/shared/config/businessTypes.js` and `modules.js` (th
 | Pub & Bar | `PUB_BAR` | food | Phase 2 (basic) | restaurant | DINE_IN, TAB, TAKEAWAY | 25 |
 | Coffee shop | `COFFEE_SHOP` | food | Phase 2 (basic) | counter | TAKEAWAY, DINE_IN, PICKUP | 23 |
 | Juice center | `JUICE_CENTER` | food | Phase 2 (basic) | counter | TAKEAWAY, PICKUP | 23 |
+| Fast food | `FAST_FOOD` | food | Live 2026-12-09 (15th platform) | counter | TAKEAWAY, DINE_IN, PICKUP | 26 |
 | Supermarket | `SUPERMARKET` | retail | Phase 1 (full) | retail | COUNTER | 27 |
 | Hardware store | `HARDWARE_STORE` | retail | Phase 2 (basic) | retail | COUNTER | 23 |
 | Sports store | `SPORTS_STORE` | retail | Phase 2 (basic) | retail | COUNTER | 24 |

@@ -8,6 +8,8 @@ export const createBusinessBody = z.object({
   timezone: z.string().max(60).optional(), currency: z.string().length(3).optional(), email: z.string().email().optional(), phone: z.string().max(30).optional(), address: address.optional(),
   // Plan the owner intends to buy. The business always starts on the free trial; checkout follows.
   planKey: z.string().trim().min(1).max(60).optional(), interval: z.enum(['MONTHLY', 'YEARLY']).optional(),
+  // Start with the platform's sample menu / product list (50+ items). Default on; the owner can untick it.
+  sampleData: z.boolean().optional(),
 });
 export const updateBusinessBody = z.object({
   name: z.string().trim().min(2).max(120), legalName: z.string().max(160).nullable(), email: z.string().email().nullable(), phone: z.string().max(30).nullable(),

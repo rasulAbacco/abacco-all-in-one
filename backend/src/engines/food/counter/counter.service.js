@@ -1,19 +1,16 @@
 import { withTenant } from '../../../shared/db/transaction.js';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../../shared/errors/index.js';
-import { nextNumber } from '../../../shared/utils/numbers.js';
-import { dayRange, todayIn } from '../../../shared/utils/dates.js';
+import { dayRange } from '../../../shared/utils/dates.js';
 import { BUSINESS_TYPES } from '../../../shared/config/businessTypes.js';
 import { postCustomerLedger } from '../../../core/customers/customers.service.js';
 import { getFoodSettings } from '../settings/settings.service.js';
-import { kitchenService, kitchenTimesForOrders, stationKindsForLines } from '../kitchen/kitchen.service.js';
+import { stationKindsForLines } from '../kitchen/kitchen.service.js';
+import { pickupService } from '../pickup/pickup.service.js';
 import { counterRepository as repo } from './counter.repository.js';
 
-/** Order types that get a call number (counter sales; table bills never do). */
-const CALL_TYPES = ['COUNTER', 'TAKEAWAY', 'PICKUP', 'DINE_IN'];
 /** Drinks earn stamps by default: items made at these stations (unless the owner picked categories). */
 const DRINK_STATIONS = ['barista', 'bar', 'juice'];
 export const STAMP_REWARD_REASON = 'Stamp card reward';
-const firstName = (n) => (n ? String(n).trim().split(/\s+/)[0].slice(0, 20) : null);
 
 /** Counter-service features of this business's platform (config), or null. */
 export function counterConfig(ctx) {
@@ -29,23 +26,8 @@ export function requireCounter(feature) {
   };
 }
 
-/**
- * Order hook (beforeCreate): counter orders get the next call number of the business's day (1, 2, 3 … from
- * midnight in the business time zone) and the name to call. Stored on the order (meta.callout), printed on the
- * kitchen ticket and the cup labels, and shown on the pickup board. The POS passes the name as meta.callName.
- */
-export async function assignCallNumber(tx, ctx, input) {
-  const cfg = counterConfig(ctx);
-  if (!cfg?.callNumbers || input.tableId || !CALL_TYPES.includes(input.orderType || 'COUNTER')) return;
-  const meta = { ...(input.meta || {}) };
-  if (meta.callout?.number) return;
-  const day = todayIn(ctx.timezone || 'UTC');
-  const seq = await nextNumber(tx, ctx.businessId, `call:${day}`, 'C', 1);
-  const number = Number(seq.split('-').pop());
-  const name = String(meta.callName || input.customerName || '').trim().slice(0, 30) || null;
-  delete meta.callName;
-  input.meta = { ...meta, callout: { number, name } };
-}
+/** The daily order number on counter orders now comes from the shared pickup screen (pickup.service.js). */
+export { assignCallNumber } from '../pickup/pickup.service.js';
 
 async function stampSettings(tx, ctx) {
   const cfg = counterConfig(ctx);
@@ -104,42 +86,15 @@ export async function reverseStamps(tx, ctx, order) {
   if (amount) await postCustomerLedger(tx, ctx, { customerId: order.customerId, ledger: 'stamps', type: 'reversal', amount, refType: 'order', refId: order.id, note: `Order ${order.number} voided` });
 }
 
-const STAGE_COLUMN = { sent: 'preparing', accepted: 'preparing', preparing: 'preparing', ready: 'ready', served: 'collected' };
-
 /** Same line choices (item, size, options) → one "usual" entry. */
 const comboKey = (l) => [l.productId, l.variantId || '', ...(l.modifiers || []).map((m) => m.id).sort()].join('|');
 
 export const counterService = {
-  /**
-   * Pickup board: today's counter orders with a call number, by stage — preparing (sent to the barista),
-   * ready (every ticket ready: call it out) and recently collected. Names show as first name only.
-   */
-  board: (ctx) => withTenant(ctx, async (tx) => {
-    const { start } = dayRange(undefined, undefined, ctx.timezone || 'UTC');
-    const orders = (await repo.recentOrders(tx, ctx, start)).filter((o) => o.meta?.callout?.number);
-    const times = await kitchenTimesForOrders(tx, ctx, orders.map((o) => o.id));
-    const out = { preparing: [], ready: [], collected: [] };
-    for (const o of orders) {
-      const k = times.get(o.id);
-      if (!k) continue; // nothing went to the barista (e.g. only bottled drinks), or not sent yet
-      const col = STAGE_COLUMN[k.stage];
-      out[col].push({
-        orderId: o.id, orderNumber: o.number, callNumber: o.meta.callout.number, name: firstName(o.meta.callout.name), status: o.status, orderType: o.orderType, channel: o.channel,
-        stage: k.stage, sentAt: k.firstAt, readyAt: k.readyAt, servedAt: k.servedAt,
-        items: o.lines.map((l) => ({ name: l.name, quantity: Number(l.quantity), modifiers: (l.modifiers || []).map((m) => m.name) })),
-      });
-    }
-    out.ready.sort((a, b) => new Date(a.readyAt) - new Date(b.readyAt));
-    out.collected = out.collected.sort((a, b) => new Date(b.servedAt) - new Date(a.servedAt)).slice(0, 8);
-    return { data: out };
-  }),
+  /** Pickup board (Coffee shop URL kept for its screens and tests): the shared pickup screen's board. */
+  board: (ctx) => pickupService.board(ctx),
 
   /** Handed over at the pickup counter: every ready ticket of the order is marked served (same as Expo "served"). */
-  collected: async (ctx, orderId) => {
-    const o = await withTenant(ctx, (tx) => repo.order(tx, ctx, orderId));
-    if (!o) throw new NotFoundError('Order');
-    return kitchenService.serveOrder(ctx, orderId);
-  },
+  collected: (ctx, orderId) => pickupService.collected(ctx, orderId),
 
   /**
    * "The usual": what this customer orders most (same item, size and options) over their last 10 visits, plus

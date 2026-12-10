@@ -64,7 +64,8 @@ describe('Self-order kiosk and table QR (public, tenant-scoped, never staff toke
     const r = await k.post(`${S}/orders`).send({ clientId: 'kiosk-order-0001', orderType: 'TAKEAWAY', customerName: 'Sam', lines: [{ productId: fries.id, quantity: 2 }, { productId: combo.id, quantity: 1 }] });
     order = ok(r, 201);
     expect(order).toMatchObject({ orderType: 'TAKEAWAY', status: 'OPEN', channel: 'kiosk', payAt: 'counter', kitchenStatus: null, customerName: 'Sam' });
-    expect(order.displayNumber).toMatch(/^\d{3,}$/);
+    // Takeaway kiosk orders get the business's daily pickup number (short, from 1 each day).
+    expect(order.displayNumber).toMatch(/^\d+$/);
     expect(order.offers[0]).toMatchObject({ name: 'Fries BOGO', savingsCents: 400 });
     expect(order.subtotalCents).toBe(2000);
     // Same clientId (network retry) → the same order, not a second one.
@@ -87,7 +88,7 @@ describe('Self-order kiosk and table QR (public, tenant-scoped, never staff toke
     expect(pay.status, JSON.stringify(pay.body)).toBe(200);
     expect(pay.body.data.order.status).toBe('PAID');
     const ticket = ok(await t.get('/api/v1/food/kitchen/tickets')).find((x) => x.orderId === order.id);
-    expect(ticket.notes[0]).toBe('KIOSK · Sam');
+    expect(ticket.notes.slice(0, 2)).toEqual([`CALL ${order.displayNumber} · Sam`, 'KIOSK']);
     const card = ok(await t.get('/api/v1/food/orders/active')).find((o) => o.id === order.id);
     expect(card).toMatchObject({ status: 'PAID', kitchenStatus: 'sent' });
     expect(ok(await k.get(`${S}/orders/${order.id}`).set('X-Order-Token', order.statusToken)).kitchenStatus).toBe('sent');

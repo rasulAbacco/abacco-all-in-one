@@ -2,11 +2,11 @@ import { BUSINESS_TYPES, ENGINES } from '../../../shared/config/businessTypes.js
 import { MODULES } from '../../../shared/config/modules.js';
 
 /**
- * What the public site may claim about each of the 14 platforms. The platforms themselves (names, engines, modules)
+ * What the public site may claim about each of the 15 platforms. The platforms themselves (names, engines, modules)
  * come from shared/config/businessTypes.js; only the launch status and marketing copy live here.
  *
- * Status follows CHECKLIST.md (2026-12-07):
- *  - live: browser-tested end to end (Restaurant, Supermarket).
+ * Status follows CHECKLIST.md (2026-12-09):
+ *  - live: open for sign-up (Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food).
  *  - in-development: backend + screens built on a shared engine, not yet browser-tested per type.
  *  - coming-soon: later build phases (Special engine, Healthcare). Never sold or shown as active.
  * Change a platform's status here when it ships.
@@ -26,13 +26,26 @@ const COPY = {
     tagline: 'A fast scan-and-pay till for busy lanes, with stock that keeps up.',
     highlights: ['Barcode scanning, quick keys and hotkeys', 'Weighed items and price-embedded scale labels', 'Hold and resume bills, returns and exchanges', 'Promotions, coupons and member prices', 'Batches, expiry and shelf labels', 'Multi-branch stock and price sharing'],
   },
-  'pub-bar': { status: S.DEV, icon: 'pub', tagline: 'Bar tabs, table service and age checks on the food engine.', highlights: ['Open and close bar tabs', 'Age and ID checks', 'Kitchen display for bar food'] },
+  'pub-bar': {
+    status: S.LIVE, icon: 'pub',
+    tagline: 'A bar till built around tabs, with happy hours that price themselves and stock counted by the pour.',
+    highlights: ['Tab rail: open, hold and close tabs, card on file, tab limits and "same again"', 'Happy hours by day and time, locked on each drink when it is ordered', 'Bottles and kegs tracked in ml, with every pour taken off by its recipe', 'Kegs on tap with keg-loss and yield when you change them', 'Bar counts by full bottles and tenths, with variance at cost', 'Tables, bar and kitchen display, ID checks and split bills'],
+  },
   'coffee-shop': {
     status: S.LIVE, icon: 'coffee',
     tagline: 'Fast counter service for cafés: drinks built to order, called by name, and a stamp card for regulars.',
-    highlights: ['Counter POS with call names and numbers, tips and "the usual"', 'Drink builder: sizes, milks, hot, iced or blended, extra shots and syrups', 'Barista screen with recipe per size, remakes and speed timers', 'Pickup board for customers and cup labels from the bridge', 'Digital stamp card: buy 9, the 10th drink is free', 'Café reports: sales by size, every 15 minutes, speed of service'],
+    highlights: ['Counter POS with call names and numbers, tips and "the usual"', 'Drink builder: sizes, milks, hot, iced or blended, extra shots and syrups', 'Barista screen with recipe per size, remakes and speed timers', 'Pickup screen with chime and spoken call-out, and cup labels from the bridge', 'Digital stamp card: buy 9, the 10th drink is free', 'Café reports: sales by size, every 15 minutes, speed of service'],
   },
-  'juice-center': { status: S.DEV, icon: 'juice', tagline: 'Made-to-order juices with recipe costing and food safety logs.', highlights: ['Counter and pickup orders', 'Recipe costing', 'Food safety logs'] },
+  'juice-center': {
+    status: S.LIVE, icon: 'juice',
+    tagline: 'A fast juice counter where every juice takes its fruit off stock by weight, and nothing spoils unnoticed.',
+    highlights: ['Counter POS with call names, sizes, boosters, tips and a stamp card', 'Recipes per size by weight: a Large orange juice takes 900 g of oranges', 'Fruit stock with use-by dates, used first-to-expire', 'Waste by reason and one-tap write-off of anything past its use-by', 'Combo deals with choices, e.g. any two large juices', 'Cold-pressed runs, juice screen, pickup screen and juice reports'],
+  },
+  'fast-food': {
+    status: S.LIVE, icon: 'fastfood',
+    tagline: 'Quick-service counters and kiosks: meal deals in two taps, a kitchen that bumps orders, and numbers called out on screen.',
+    highlights: ['Counter POS with daily order numbers, names and repeat orders', 'Meal deals with choices: burger, side and drink, with upcharges', 'Kitchen display split by grill, fryer and drinks', 'Pickup screen: Preparing and Ready columns with a chime and the number spoken', 'Self-order kiosk orders join the same queue and screen', 'Recipes, waste log and counter reports with speed of service'],
+  },
   'hardware-store': { status: S.DEV, icon: 'hardware', tagline: 'Retail till with contractor accounts and service jobs.', highlights: ['Contractor house accounts', 'Service jobs', 'Barcode POS and returns'] },
   'sports-store': { status: S.DEV, icon: 'sports', tagline: 'Retail for sports gear with trade-ins and team customers.', highlights: ['Trade-ins', 'Service jobs (stringing, fitting)', 'Loyalty and promotions'] },
   'fruits-veggies': { status: S.DEV, icon: 'produce', tagline: 'Sell by weight with fresh produce tracking.', highlights: ['Scale and weighed items', 'Produce and batch tracking', 'Waste-aware stock'] },
@@ -45,7 +58,7 @@ const COPY = {
 };
 
 export const ENGINE_COPY = {
-  food: { icon: 'restaurant', title: 'Food & drink', text: 'Restaurants, pubs, cafés and juice bars: tables, kitchens, tabs and fast counters.' },
+  food: { icon: 'restaurant', title: 'Food & drink', text: 'Restaurants, pubs, cafés, juice bars and fast food: tables, kitchens, tabs and fast counters.' },
   retail: { icon: 'supermarket', title: 'Retail', text: 'Supermarkets and specialist stores: barcodes, scales, stock, promotions and branches.' },
   special: { icon: 'hotel', title: 'Hospitality & wholesale', text: 'Hotels and liquor wholesalers: rooms and folios, licences, routes and deliveries.' },
   health: { icon: 'clinic', title: 'Healthcare', text: 'Clinics and hospitals: patient data kept in a separate, encrypted health database.' },

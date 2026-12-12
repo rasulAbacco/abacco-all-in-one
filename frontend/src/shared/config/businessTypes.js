@@ -91,10 +91,12 @@ export const BUSINESS_TYPES = {
     orderTypes: ['COUNTER'], tenders: ['EBT'],
   },
   HARDWARE_STORE: {
-    key: 'HARDWARE_STORE', slug: 'hardware-store', engine: 'retail', name: 'Hardware store', launch: 'basic',
+    key: 'HARDWARE_STORE', slug: 'hardware-store', engine: 'retail', name: 'Hardware store', launch: 'full',
     theme: { primary: '#4682B4', accent: '#4682B4', sidebar: 'steel' }, posMode: 'retail',
     labels: { products: 'Products', product: 'Product', customers: 'Customers & contractors' },
-    modules: [...CORE_DEFAULTS, 'inventory', 'purchasing', 'barcode', 'returns', 'houseAccounts', 'serviceJobs', 'promotions'],
+    // Trade counter: cut-to-length / by-weight items (cable by the metre, nails by the kg), contractor accounts with
+    // trade prices, credit limits and terms, and quotes that turn into invoices.
+    modules: [...CORE_DEFAULTS, 'inventory', 'purchasing', 'barcode', 'scale', 'returns', 'crm', 'houseAccounts', 'tradeAccounts', 'quotes', 'serviceJobs', 'promotions'],
     roles: ['OWNER', 'ADMIN', 'MANAGER', 'CASHIER', 'STOCK_CLERK'],
     orderTypes: ['COUNTER'],
   },

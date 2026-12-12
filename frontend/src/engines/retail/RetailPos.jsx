@@ -20,6 +20,8 @@ import { POSLayout } from '../../layouts/POSLayout.jsx';
 import { useShellStore } from '../../store/session.store.js';
 import { TaxSetupNotice } from '../../shared/pos/TaxSetupNotice.jsx';
 import { taxRowLabel } from '../../shared/utils/taxTerms.js';
+import { tradeApi } from './modules/trade/api/trade.api.js';
+import { MEASURE_PRESETS, STANDING_LABEL, measureKind, roundQty, tradeUnitPrice } from './modules/trade/utils/trade.rules.js';
 
 const WIDTHS = { hidden: 0, compact: 300, wide: 420 };
 const beep = (ok = true) => { try { const a = new AudioContext(); const o = a.createOscillator(); o.frequency.value = ok ? 880 : 220; o.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, ok ? 80 : 250); } catch { /* audio unavailable */ } };
@@ -82,7 +84,16 @@ export function RetailPos({ mode = 'retail' }) {
     }
     return [...m.values()];
   }, [cart, byId]);
-  const allLines = useMemo(() => [...cart, ...deposits], [cart, deposits]);
+  // Contractor on trade terms (Hardware store): new lines at list price show the trade price; the server applies the
+  // same rule (order hook) when the bill is saved. Resumed bills are already priced by the server.
+  const trade = customer?.trade?.isActive ? customer.trade : null;
+  const pricedCart = useMemo(() => (!trade ? cart : cart.map((l) => {
+    const p = byId.get(l.productId);
+    if (l.locked || !p || l.priceCents !== p.priceCents) return l;
+    const price = tradeUnitPrice(p.priceCents, trade.discountPercent);
+    return price === l.priceCents ? l : { ...l, priceCents: price, listPriceCents: p.priceCents };
+  })), [cart, trade, byId]);
+  const allLines = useMemo(() => [...pricedCart, ...deposits], [pricedCart, deposits]);
   // SNAP-eligible part of the bill (EBT SNAP can pay only this much).
   const isSnap = (productId) => byId.get(productId)?.attributes?.snap === true;
 
@@ -136,6 +147,13 @@ export function RetailPos({ mode = 'retail' }) {
   };
   useBarcodeScanner(onScan, { prefix: scanCfg.prefix, suffix: scanCfg.suffix, enabled: !modal || modal === 'receipt' });
 
+  /** Attach a customer; a contractor's trade terms and credit come with them (Hardware store). */
+  const pickCustomer = async (c) => {
+    setModal(null);
+    setCustomer(c);
+    if (!c || !ent.modules?.includes('tradeAccounts')) return;
+    try { const t = await tradeApi.terms(c.id); if (t) setCustomer((cur) => (cur?.id === c.id ? { ...cur, trade: t } : cur)); } catch { /* list prices */ }
+  };
   const reset = () => { setCart([]); setCustomer(null); setBillDiscount(null); setCoupon(null); setActiveOrder(null); setAgeOk(0); setSaleNo((n) => n + 1); clientIdRef.current = newKey(); };
   /** Change quantity: on the till for a new bill, on the server for a resumed one. */
   const setQty = async (l, quantity) => {
@@ -268,7 +286,11 @@ export function RetailPos({ mode = 'retail' }) {
         {billW > 0 && (
           <aside className="flex shrink-0 flex-col border-l bg-white dark:bg-[#151918]" style={{ width: billW }} aria-label="Current bill">
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
-              <button className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setModal('customer')}><Icon name={customer ? 'user' : 'plus'} className="h-3.5 w-3.5" />{customer ? customer.name : 'Customer'}</button>
+              <span className="inline-flex items-center gap-1">
+                <button className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setModal('customer')}><Icon name={customer ? 'user' : 'plus'} className="h-3.5 w-3.5" />{customer ? customer.name : 'Customer'}</button>
+                {trade && <span className="whitespace-nowrap rounded bg-[var(--brand)]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]" title={`Trade price: ${trade.discountPercent}% off list`} data-trade>Trade −{trade.discountPercent}%</span>}
+                {customer && !activeOrder && <button type="button" aria-label="Remove customer" className="rounded px-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" onClick={() => setCustomer(null)}>×</button>}
+              </span>
               {bagFee && <button type="button" className="rounded-lg border px-2 py-1 text-xs hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => addProduct(bagFee)} title={`${bagFee.name} ${money(bagFee.priceCents, cur)}`}>+ Bag {money(bagFee.priceCents, cur)}</button>}
               <button className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100" onClick={() => setModal('coupon')}>{coupon || activeOrder?.couponCode ? `Coupon ${coupon?.code || activeOrder.couponCode}` : '+ Coupon'}</button>
               <button className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100" onClick={() => setModal('discount')}>{billDiscount ? `Discount ${billDiscount.type === 'FLAT' ? money(billDiscount.value, cur) : `${billDiscount.value}%`}` : '+ Discount'}</button>
@@ -294,7 +316,7 @@ export function RetailPos({ mode = 'retail' }) {
                           <span className="w-8 text-center tabular-nums">{fmtQty(l.quantity)}</span>
                           <button type="button" aria-label={`One more ${l.name}`} className="grid h-8 w-8 place-items-center rounded-lg border text-base hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setQty(l, l.quantity + 1)}>+</button>
                         </> : <span className="tabular-nums">{fmtQty(l.quantity)} {l.unit || p?.unit || ''}</span>}
-                        <span className="text-xs">× {money(l.priceCents, cur)}</span>
+                        <span className="text-xs">× {l.listPriceCents ? <span className="mr-1 text-slate-400 line-through">{money(l.listPriceCents, cur)}</span> : null}{money(l.priceCents, cur)}{weighed ? `/${l.unit || p?.unit || ''}` : ''}</span>
                         <button type="button" aria-label={`Remove ${l.name}`} title="Remove item" className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10" onClick={() => removeLine(l)}><Icon name="trash" className="h-3.5 w-3.5" />Remove</button>
                       </>}
                     </div>
@@ -309,6 +331,11 @@ export function RetailPos({ mode = 'retail' }) {
               {coupon && !activeOrder && !preview.couponOk && <p className="text-xs text-amber-700 dark:text-amber-300" role="status">Coupon {coupon.code} needs a spend of {money(coupon.minSpendCents, cur)}.</p>}
               <div className="flex justify-between"><dt>{taxRowLabel(ent, ent.settings?.pricesIncludeTax)}</dt><dd className="tabular-nums">{money(bill.taxCents, cur)}</dd></div>
               <div className="flex justify-between text-xl font-bold"><dt>Total</dt><dd className="tabular-nums">{money(bill.totalCents, cur)}</dd></div>
+              {trade && (
+                <p className={`text-xs ${trade.status === 'ok' ? 'text-slate-500 dark:text-slate-400' : 'text-red-600 dark:text-red-400'}`} data-account>
+                  On account: owes {money(trade.balanceCents, cur)}{trade.availableCents !== null ? ` · credit left ${money(trade.availableCents, cur)}` : ''}{trade.status !== 'ok' ? ` · ${trade.status === 'overdue' ? `overdue ${trade.overdueDays} days` : STANDING_LABEL[trade.status]}` : ''}
+                </p>
+              )}
             </dl>
             <TaxSetupNotice products={pos.data.products} ent={ent} canManage={can('tax.rate.manage')} />
             <ErrorText error={error} />
@@ -334,7 +361,7 @@ export function RetailPos({ mode = 'retail' }) {
           setModal(null);
         }} />}
       <DiscountModal open={modal === 'discount'} current={billDiscount} onClose={() => setModal(null)} onApply={(d) => { setBillDiscount(d); setModal(null); }} />
-      <CustomerModal open={modal === 'customer'} onClose={() => setModal(null)} onPick={(c) => { setCustomer(c); setModal(null); }} />
+      <CustomerModal open={modal === 'customer'} onClose={() => setModal(null)} onPick={pickCustomer} />
       <ScannerSetup open={modal === 'scanner'} onClose={() => setModal(null)} />
       <AgeCheckModal ask={modal === 'age' ? ageAsk : null} onCancel={() => { setAgeAsk(null); setModal(null); }}
         onConfirm={() => { const a = ageAsk; setAgeOk((v) => Math.max(v, a.p.ageRestricted)); setAgeAsk(null); setModal(null); addProduct({ ...a.p, ageRestricted: 0 }, a.quantity, a.priceCents); }} />
@@ -357,10 +384,16 @@ function AgeCheckModal({ ask, onCancel, onConfirm }) {
   );
 }
 
+/**
+ * Quantity for an item sold by measure: cut to length (cable, pipe, rope, chain: metres) or weighed (nails, produce:
+ * kg / lb). Quick buttons for common amounts; weighed items can read a paired scale through the Device Bridge.
+ */
 function ScaleModal({ item, currency, onClose, onAdd }) {
   const [w, setW] = useState('');
   const [scaleErr, setScaleErr] = useState(null);
   if (!item) return null;
+  const kind = measureKind(item.unit) || 'weight';
+  const length = kind === 'length';
   const readScale = async () => {
     setScaleErr(null);
     try {
@@ -372,11 +405,16 @@ function ScaleModal({ item, currency, onClose, onAdd }) {
       setW(String(r.unit === want && r.weight > 0 ? r.weight : want === 'lb' ? Math.round((r.weightKg / 0.45359237) * 1000) / 1000 : r.weightKg));
     } catch (e) { setScaleErr(e); }
   };
-  const kg = Number(w);
+  const amount = Number(String(w).replace(',', '.'));
+  const add = (q) => { if (q > 0) { onAdd(roundQty(q)); setW(''); } };
   return (
-    <Modal open title={`Weigh ${item.name}`} onClose={onClose} footer={<Button disabled={!(kg > 0)} onClick={() => { onAdd(Math.round(kg * 1000) / 1000); setW(''); }}>Add {kg > 0 ? money(Math.round(kg * item.priceCents), currency) : ''}</Button>}>
-      {bridge.isPaired() && <Button variant="secondary" className="mb-2" onClick={readScale}>Read scale</Button>}<ErrorText error={scaleErr} />
-      <Input label={`Weight (${item.unit})`} inputMode="decimal" autoFocus value={w} onChange={(e) => setW(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && kg > 0) { onAdd(Math.round(kg * 1000) / 1000); setW(''); } }} hint={`${money(item.priceCents, currency)} per ${item.unit}. A paired scale (Device Bridge) fills this in automatically.`} />
+    <Modal open title={`${length ? 'Cut' : 'Weigh'} ${item.name}`} onClose={onClose} footer={<Button disabled={!(amount > 0)} onClick={() => add(amount)}>Add {amount > 0 ? `${roundQty(amount)} ${item.unit} · ${money(Math.round(roundQty(amount) * item.priceCents), currency)}` : ''}</Button>}>
+      {!length && bridge.isPaired() && <Button variant="secondary" className="mb-2" onClick={readScale}>Read scale</Button>}<ErrorText error={scaleErr} />
+      <div className="mb-3 flex flex-wrap gap-2" aria-label="Quick amounts">
+        {MEASURE_PRESETS[kind].map((q) => <button key={q} type="button" className="rounded-lg border px-3 py-1.5 text-sm hover:border-[var(--brand)] dark:border-white/10" onClick={() => setW(String(q))}>{q} {item.unit}</button>)}
+      </div>
+      <Input label={`${length ? 'Length' : 'Weight'} (${item.unit})`} inputMode="decimal" autoFocus value={w} onChange={(e) => setW(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(amount); }}
+        hint={`${money(item.priceCents, currency)} per ${item.unit}.${length ? ' Decimals are fine: 2.5 for two and a half metres.' : ' A paired scale (Device Bridge) fills this in automatically.'}`} />
     </Modal>
   );
 }

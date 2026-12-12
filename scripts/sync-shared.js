@@ -20,6 +20,8 @@ const pairs = [
   ['backend/src/engines/food/juice/juice.rules.js', 'frontend/src/engines/food/modules/juice/utils/juice.rules.js'],
   // Pickup screen: which orders get a number and show, stage, call-out words, customer columns (pickup screens).
   ['backend/src/engines/food/pickup/pickup.rules.js', 'frontend/src/engines/food/modules/pickup/utils/pickup.rules.js'],
+  // Hardware trade counter: cut / weigh quantities, trade prices, account standing and quote status (till, quotes, trade accounts).
+  ['backend/src/engines/retail/trade/trade.rules.js', 'frontend/src/engines/retail/modules/trade/utils/trade.rules.js'],
 ];
 // --check: fail (CI) instead of copying when a frontend copy differs from the backend source.
 if (process.argv.includes('--check')) {

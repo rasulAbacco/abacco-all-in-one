@@ -48,6 +48,8 @@ export const MODULES = {
   picking: { name: 'Online order picking', engine: 'retail' },
   serviceJobs: { name: 'Service jobs', engine: 'retail' },
   tradeIns: { name: 'Trade-ins', engine: 'retail' },
+  quotes: { name: 'Quotes & estimates', engine: 'retail', requires: ['orders'] },
+  tradeAccounts: { name: 'Trade / contractor accounts', engine: 'retail', requires: ['houseAccounts'] },
   produce: { name: 'Produce receiving & spoilage', engine: 'retail' },
   // special
   hotelRooms: { name: 'Rooms', engine: 'special' },

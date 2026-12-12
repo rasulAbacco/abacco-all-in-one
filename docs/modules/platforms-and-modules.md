@@ -10,7 +10,7 @@ Generated from `backend/src/shared/config/businessTypes.js` and `modules.js` (th
 | Juice center | `JUICE_CENTER` | food | Phase 2 (basic) | counter | TAKEAWAY, PICKUP | 23 |
 | Fast food | `FAST_FOOD` | food | Live 2026-12-09 (15th platform) | counter | TAKEAWAY, DINE_IN, PICKUP | 26 |
 | Supermarket | `SUPERMARKET` | retail | Phase 1 (full) | retail | COUNTER | 27 |
-| Hardware store | `HARDWARE_STORE` | retail | Phase 2 (basic) | retail | COUNTER | 23 |
+| Hardware store | `HARDWARE_STORE` | retail | Live 2026-12-10 (see hardware-store.md) | retail | COUNTER | 28 |
 | Sports store | `SPORTS_STORE` | retail | Phase 2 (basic) | retail | COUNTER | 24 |
 | Fruits & veggies | `FRUITS_VEGGIES` | retail | Phase 2 (basic) | retail | COUNTER | 24 |
 | Dental clinic | `DENTAL_CLINIC` | health | Phase 2 (basic) | none |  | 18 |
@@ -69,6 +69,8 @@ Generated from `backend/src/shared/config/businessTypes.js` and `modules.js` (th
 | `picking` | Online order picking | retail |
 | `serviceJobs` | Service jobs | retail |
 | `tradeIns` | Trade-ins | retail |
+| `quotes` | Quotes & estimates | retail |
+| `tradeAccounts` | Trade / contractor accounts | retail |
 | `produce` | Produce receiving & spoilage | retail |
 | `hotelRooms` | Rooms | special |
 | `hotelReservations` | Room reservations | special |

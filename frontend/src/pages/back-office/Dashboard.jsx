@@ -7,7 +7,7 @@ import { Card, ErrorText, PageHeader, Spinner, Stat } from '../../shared/ui/inde
 
 const WIDGET_LABELS = {
   tables: 'Tables', kitchen: 'Kitchen queue', reservationsToday: 'Reservations today', heldBills: 'Held bills', expiringBatches: 'Batches expiring in 7 days',
-  openServiceJobs: 'Open service jobs', occupancy: 'Room occupancy', arrivalsToday: 'Arrivals today', licencesExpiring30d: 'Licences expiring in 30 days',
+  openServiceJobs: 'Open service jobs', openQuotes: 'Open quotes', occupancy: 'Room occupancy', arrivalsToday: 'Arrivals today', licencesExpiring30d: 'Licences expiring in 30 days',
   deliveriesToday: 'Deliveries today', appointmentsToday: 'Appointments today', beds: 'Beds', revenueToday: 'Revenue today',
 };
 

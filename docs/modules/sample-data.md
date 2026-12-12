@@ -10,7 +10,8 @@ Every built platform ships a sample catalog of 50+ realistic items, so a new bus
 | Juice center | 51 | 44 ingredients: fruit and vegetables in kg with shelf life and a dated batch, recipes per size by weight |
 | Fast food | 55 | 19 ingredients, recipes (patties, buns, fries by weight, syrup) |
 | Supermarket | 89 | barcodes, PLUs for loose produce, GST slabs, opening stock |
-| Hardware, Sports, Fruits & veggies, Hotel, Liquor wholesaler | 51–62 | ready for when those platforms launch |
+| Hardware store | 73 | 16 sold by measure: cable, pipe, hose, rope and chain by the metre; loose nails, screws and binding wire by the kg |
+| Sports, Fruits & veggies, Hotel, Liquor wholesaler | 51–62 | ready for when those platforms launch |
 
 Clinics and the hospital have none (no catalogue sales; their data is health data).
 

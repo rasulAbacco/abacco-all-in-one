@@ -120,3 +120,58 @@ model RetailMarketplaceChannel {
   @@map("retail_marketplace_channels")
   @@schema("retail")
 }
+
+/// Hardware store contractor / trade account terms for a customer (the running balance and credit limit stay on the
+/// customer: core house account). Trade discount comes off the list price of every item on their bills and quotes.
+model RetailTradeAccount {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  accountId       String   @map("account_id") @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  customerId      String   @map("customer_id") @db.Uuid
+  discountPercent Decimal  @default(0) @map("discount_percent") @db.Decimal(7, 4)
+  termsDays       Int      @default(30) @map("terms_days")
+  contactName     String?  @map("contact_name")
+  notes           String?
+  isActive        Boolean  @default(true) @map("is_active")
+  createdById     String?  @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, customerId])
+  @@index([businessId, isActive])
+  @@map("retail_trade_accounts")
+  @@schema("retail")
+}
+
+/// Quote / estimate (hardware store). Lines are a priced snapshot; converting makes a bill (order) at the quoted
+/// prices, charged to the trade account (invoice issued at once) or parked for the till.
+model RetailQuote {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  accountId            String    @map("account_id") @db.Uuid
+  businessId           String    @map("business_id") @db.Uuid
+  number               String
+  customerId           String?   @map("customer_id") @db.Uuid
+  customerName         String?   @map("customer_name")
+  customerPhone        String?   @map("customer_phone")
+  status               String    @default("draft")
+  validUntil           DateTime? @map("valid_until") @db.Date
+  notes                String?
+  lines                Json      @default("[]")
+  tradeDiscountPercent Decimal   @default(0) @map("trade_discount_percent") @db.Decimal(7, 4)
+  subtotalCents        BigInt    @default(0) @map("subtotal_cents")
+  discountCents        BigInt    @default(0) @map("discount_cents")
+  taxCents             BigInt    @default(0) @map("tax_cents")
+  totalCents           BigInt    @default(0) @map("total_cents")
+  taxBreakdown         Json      @default("[]") @map("tax_breakdown")
+  orderId              String?   @map("order_id") @db.Uuid
+  convertedAt          DateTime? @map("converted_at") @db.Timestamptz(6)
+  createdById          String?   @map("created_by_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([businessId, number])
+  @@index([businessId, status])
+  @@index([businessId, customerId])
+  @@map("retail_quotes")
+  @@schema("retail")
+}

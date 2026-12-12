@@ -31,6 +31,8 @@ export const NAV = [
   { to: '/cash', label: 'Cash register', icon: 'cash', any: ['cash'], perm: ['cash.session.open'] },
   { to: '/liquor/deliveries', label: 'Deliveries', icon: 'truck', any: ['liquorDeliveries'], perm: ['liquor.delivery.manage'] },
   { to: '/retail/picking', label: 'Online orders', icon: 'basket', any: ['picking'], perm: ['retail.picking.manage'] },
+  // Trade counter (Hardware store): quotes → invoices.
+  { to: '/retail/quotes', label: 'Quotes', icon: 'clipboard', any: ['quotes'], perm: ['retail.quote.manage'] },
   { to: '/retail/service-jobs', label: 'Service jobs', icon: 'wrench', any: ['serviceJobs'], perm: ['retail.service.manage'] },
   { to: '/retail/trade-ins', label: 'Trade-ins', icon: 'repeat', any: ['tradeIns'], perm: ['retail.tradein.manage'] },
   { section: 'Manage' },
@@ -42,6 +44,7 @@ export const NAV = [
   { to: '/customers', label: 'Customers', labelKey: 'customers', icon: 'users', any: ['customers'], perm: ['customers.customer.view'], hideFor: ['health'] },
   { to: '/loyalty', label: 'Loyalty & gift cards', icon: 'gift', any: ['loyalty'], perm: ['loyalty.giftcard.manage', 'loyalty.points.adjust'] },
   { to: '/house-accounts', label: 'House accounts', icon: 'wallet', any: ['houseAccounts'], perm: ['customers.customer.view'] },
+  { to: '/retail/trade-accounts', label: 'Trade accounts', icon: 'building', any: ['tradeAccounts'], perm: ['customers.customer.view'] },
   { to: '/liquor/licences', label: 'Licences', icon: 'scroll', any: ['liquorLicences'], perm: ['liquor.licence.manage'] },
   { to: '/liquor/excise', label: 'Excise reports', icon: 'calculator', any: ['exciseReports'], perm: ['liquor.excise.manage'] },
   { to: '/retail/produce', label: 'Produce', icon: 'produce', any: ['produce'], perm: ['retail.produce.log'] },

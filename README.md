@@ -7,7 +7,7 @@ add industry features, with each platform defined by configuration, not separate
 | Engine | Platforms |
 |---|---|
 | food | Restaurant (full), Pub & Bar, Coffee shop, Juice center |
-| retail | Supermarket (full), Hardware store, Sports store, Fruits & veggies |
+| retail | Supermarket (full), Hardware store (full), Sports store, Fruits & veggies |
 | health | Dental clinic, Skin & cosmetic clinic, General clinic, Hospital (separate Health DB for PHI) |
 | special | Hotel, Liquor wholesaler |
 

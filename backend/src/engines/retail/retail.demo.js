@@ -12,7 +12,7 @@ async function seedCatalog(tx, c, items, { weightUnit = 'kg' } = {}) {
   const cats = new Map((await tx.category.findMany({ where: { businessId: c.businessId } })).map((x) => [x.name, x.id]));
   let n = 1;
   for (const [cat, name, priceCents, costCents, opts = {}] of items) {
-    const p = await tx.product.create({ data: { ...s, categoryId: cats.get(cat) ?? null, kind: 'GOODS', name, priceCents, costCents, sku: opts.sku || `SKU${String(n).padStart(4, '0')}`, barcode: opts.weight ? null : ean(n), plu: opts.plu ?? null, unit: opts.weight ? weightUnit : 'each', ageRestricted: opts.age ?? null, soldByWeight: !!opts.weight, isQuickKey: !!opts.quick, lowStockThreshold: opts.low ?? 5, reorderQty: 24, sortOrder: n, attributes: { ...(opts.attrs || {}), ...(opts.deposit && fees.get(opts.deposit) ? { depositProductId: fees.get(opts.deposit), depositUnits: opts.depositUnits || 1 } : {}) } } });
+    const p = await tx.product.create({ data: { ...s, categoryId: cats.get(cat) ?? null, kind: 'GOODS', name, priceCents, costCents, sku: opts.sku || `SKU${String(n).padStart(4, '0')}`, barcode: opts.weight ? null : ean(n), plu: opts.plu ?? null, unit: opts.unit || (opts.weight ? weightUnit : 'each'), ageRestricted: opts.age ?? null, soldByWeight: !!opts.weight, isQuickKey: !!opts.quick, lowStockThreshold: opts.low ?? 5, reorderQty: 24, sortOrder: n, attributes: { ...(opts.attrs || {}), ...(opts.deposit && fees.get(opts.deposit) ? { depositProductId: fees.get(opts.deposit), depositUnits: opts.depositUnits || 1 } : {}) } } });
     const qty = opts.qty ?? (opts.weight ? 40 : 36);
     await tx.stockLevel.create({ data: { ...s, productId: p.id, variantKey: '', quantity: qty, avgCostCents: costCents } });
     await tx.stockMovement.create({ data: { ...s, productId: p.id, variantKey: '', type: 'opening', quantity: qty, balanceAfter: qty, unitCostCents: costCents, reason: 'Demo opening stock' } });
@@ -39,8 +39,9 @@ export const RETAIL_DEMO = {
     ['Tools', 'Claw Hammer 16oz', 1899, 1100, { quick: true }], ['Tools', 'Cordless Drill 20V', 8999, 6000], ['Tools', 'Tape Measure 25ft', 1299, 700],
     ['Fasteners', 'Wood Screws #8 (100)', 699, 300, { quick: true }], ['Fasteners', 'Drywall Anchors (50)', 599, 250],
     ['Plumbing', 'PVC Pipe 1/2in 10ft', 499, 280], ['Electrical', 'LED Bulb 60W (4pk)', 1199, 650], ['Paint', 'Interior Paint 1 gal', 3499, 2200, { variants: [['White', 3499], ['Grey', 3499], ['Blue', 3699]] }],
-    ['Garden', 'Garden Hose 50ft', 2999, 1800], ['Fasteners', 'Rope (per metre)', 99, 40, { weight: true }],
-  ]),
+    ['Garden', 'Garden Hose 50ft', 2999, 1800], ['Fasteners', 'Rope (per metre)', 99, 40, { weight: true, unit: 'm' }],
+    ['Electrical', 'Romex 12/2 Cable (per ft)', 89, 45, { weight: true, unit: 'ft' }], ['Fasteners', 'Common Nails 3in (loose)', 349, 180, { weight: true }],
+  ], { weightUnit: c.business?.currency === 'USD' ? 'lb' : 'kg' }).then(() => seedContractor(tx, c)),
   SPORTS_STORE: (tx, c) => seedCatalog(tx, c, [
     ['Cricket', 'English Willow Bat', 14999, 9000, { variants: [['SH', 14999], ['Harrow', 13999]] }], ['Cricket', 'Leather Ball', 1999, 900, { quick: true }],
     ['Football', 'Match Football Size 5', 2999, 1600, { quick: true }], ['Racquet sports', 'Badminton Racquet', 4999, 2800], ['Racquet sports', 'Shuttlecocks (6)', 1499, 700],
@@ -53,6 +54,13 @@ export const RETAIL_DEMO = {
     ['Leafy greens', 'Spinach bunch', 199, 90, { quick: true }], ['Herbs', 'Coriander bunch', 99, 40], ['Exotic', 'Avocado', 149, 80],
   ]),
 };
+
+/** Demo contractor on trade terms (hardware store): 10% off list, 30-day terms, $2,000 credit limit. */
+async function seedContractor(tx, c) {
+  const base = { accountId: c.accountId, businessId: c.businessId };
+  const customer = await tx.customer.create({ data: { ...base, name: 'Rivera Construction', company: 'Rivera Construction LLC', phone: '+1 555 0142', email: 'accounts@rivera.example', creditLimitCents: 200000, priceTier: 'trade', tags: ['contractor'] } });
+  await tx.retailTradeAccount.create({ data: { ...base, customerId: customer.id, discountPercent: 10, termsDays: 30, contactName: 'Ana Rivera', notes: 'Site deliveries Tue / Thu' } });
+}
 
 /** Demo deals so the Promotions screen and the till show something on day one (one of each type, two coupons). */
 async function seedDeals(tx, c) {

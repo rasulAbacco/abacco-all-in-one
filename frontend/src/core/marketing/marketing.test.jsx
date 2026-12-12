@@ -14,7 +14,7 @@ describe('marketing platform catalogue', () => {
     for (const p of PLATFORMS) expect(Object.values(STATUS)).toContain(p.status);
   });
   it('only marks the browser-tested platforms as live', () => {
-    expect(platformsByStatus(STATUS.LIVE).map((p) => p.slug).sort()).toEqual(['coffee-shop', 'fast-food', 'juice-center', 'pub-bar', 'restaurant', 'supermarket']);
+    expect(platformsByStatus(STATUS.LIVE).map((p) => p.slug).sort()).toEqual(['coffee-shop', 'fast-food', 'hardware-store', 'juice-center', 'pub-bar', 'restaurant', 'supermarket']);
   });
   it('marks as live exactly the platforms that sign-up accepts (launch full)', () => {
     expect(platformsByStatus(STATUS.LIVE).map((p) => p.key).sort()).toEqual([...LAUNCHED_TYPE_KEYS].sort());

@@ -3,8 +3,8 @@ import { assertPlatformOpen, canChoosePlatform } from '../../src/core/businesses
 import { BUSINESS_TYPE_KEYS, LAUNCHED_TYPE_KEYS } from '../../src/shared/config/businessTypes.js';
 
 describe('platform availability (sign-up and Add business)', () => {
-  it('only Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center and Fast food are live', () => {
-    expect([...LAUNCHED_TYPE_KEYS].sort()).toEqual(['COFFEE_SHOP', 'FAST_FOOD', 'JUICE_CENTER', 'PUB_BAR', 'RESTAURANT', 'SUPERMARKET']);
+  it('only Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food and Hardware store are live', () => {
+    expect([...LAUNCHED_TYPE_KEYS].sort()).toEqual(['COFFEE_SHOP', 'FAST_FOOD', 'HARDWARE_STORE', 'JUICE_CENTER', 'PUB_BAR', 'RESTAURANT', 'SUPERMARKET']);
   });
   it('refuses every coming-soon platform unless the env flag allows it', () => {
     for (const key of BUSINESS_TYPE_KEYS) {

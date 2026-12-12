@@ -5,7 +5,7 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Optional: behind a TLS-inspecting proxy pass its CA with --secret id=ca,src=<ca.pem> (nothing is kept in the image).
-RUN --mount=type=secret,id=ca,required=false NODE_EXTRA_CA_CERTS=$( [ -f /run/secrets/ca ] && echo /run/secrets/ca ) npm ci --ignore-scripts
+RUN npm ci --ignore-scripts
 COPY . .
 # Public build-time settings only (never secrets): hidden admin path and the local Bridge address.
 ARG VITE_PLATFORM_PATH=/abacco-hq

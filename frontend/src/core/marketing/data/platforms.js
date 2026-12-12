@@ -5,8 +5,8 @@ import { MODULES } from '../../../shared/config/modules.js';
  * What the public site may claim about each of the 15 platforms. The platforms themselves (names, engines, modules)
  * come from shared/config/businessTypes.js; only the launch status and marketing copy live here.
  *
- * Status follows CHECKLIST.md (2026-12-09):
- *  - live: open for sign-up (Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food).
+ * Status follows CHECKLIST.md (2026-12-10):
+ *  - live: open for sign-up (Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food, Hardware store).
  *  - in-development: backend + screens built on a shared engine, not yet browser-tested per type.
  *  - coming-soon: later build phases (Special engine, Healthcare). Never sold or shown as active.
  * Change a platform's status here when it ships.
@@ -46,7 +46,11 @@ const COPY = {
     tagline: 'Quick-service counters and kiosks: meal deals in two taps, a kitchen that bumps orders, and numbers called out on screen.',
     highlights: ['Counter POS with daily order numbers, names and repeat orders', 'Meal deals with choices: burger, side and drink, with upcharges', 'Kitchen display split by grill, fryer and drinks', 'Pickup screen: Preparing and Ready columns with a chime and the number spoken', 'Self-order kiosk orders join the same queue and screen', 'Recipes, waste log and counter reports with speed of service'],
   },
-  'hardware-store': { status: S.DEV, icon: 'hardware', tagline: 'Retail till with contractor accounts and service jobs.', highlights: ['Contractor house accounts', 'Service jobs', 'Barcode POS and returns'] },
+  'hardware-store': {
+    status: S.LIVE, icon: 'hardware',
+    tagline: 'A trade counter till: cable by the metre, nails by the kg, contractors on account and quotes that become invoices.',
+    highlights: ['Barcode POS with held bills, returns and exchanges', 'Sell by length or weight: 2.5 m of cable, 0.75 kg of nails, with stock to the gram', 'Contractor accounts with trade prices, credit limits and payment terms', 'Running balance, overdue alerts and printable statements', 'Quotes and estimates that turn into an invoice on account or a bill at the till', 'Service jobs: key cutting, tool repair and sharpening'],
+  },
   'sports-store': { status: S.DEV, icon: 'sports', tagline: 'Retail for sports gear with trade-ins and team customers.', highlights: ['Trade-ins', 'Service jobs (stringing, fitting)', 'Loyalty and promotions'] },
   'fruits-veggies': { status: S.DEV, icon: 'produce', tagline: 'Sell by weight with fresh produce tracking.', highlights: ['Scale and weighed items', 'Produce and batch tracking', 'Waste-aware stock'] },
   hotel: { status: S.SOON, icon: 'hotel', tagline: 'Front desk, rooms, folios and housekeeping in one place.', highlights: ['Rooms and availability', 'Check-in, check-out and folios', 'Housekeeping and night audit'] },

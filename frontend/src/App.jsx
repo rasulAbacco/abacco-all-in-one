@@ -16,6 +16,7 @@ import { pubBarRoutes } from './engines/food/platforms/pub-bar/index.js';
 import { juiceCenterRoutes } from './engines/food/platforms/juice-center/index.js';
 import { fastFoodRoutes } from './engines/food/platforms/fast-food/index.js';
 import { pickupRoutes } from './engines/food/modules/pickup/index.js';
+import { hardwareStoreRoutes } from './engines/retail/platforms/hardware-store/index.js';
 import { businessesRoutes } from './core/businesses/index.js';
 import { subscriptionsRoutes } from './core/subscriptions/index.js';
 import { catalogRoutes } from './core/catalog/index.js';
@@ -77,6 +78,8 @@ const FOOD_SHELL = FOOD_ROUTES.filter((r) => r.layout === 'shell');
 /** Core screens a food business sees as an engine screen instead (Products → menu cards grouped by category). */
 const FOOD_REPLACES = Object.fromEntries(FOOD_SHELL.filter((r) => r.replaces).map((r) => [r.replaces, r.element]));
 /** Core screens inside the shell: add business (owner), plan & billing, Stripe return page, categories, inventory, suppliers, purchase orders. */
+/** Retail-engine screens inside the shell (Hardware store: quotes, contractor accounts). */
+const RETAIL_SHELL = [...hardwareStoreRoutes];
 const CORE_SHELL = [...businessesRoutes, ...subscriptionsRoutes, ...catalogRoutes, ...inventoryRoutes, ...vendorsRoutes, ...purchasingRoutes, ...billingRoutes, ...shiftsRoutes, ...crmRoutes, ...reportsRoutes, ...integrationsRoutes, ...usersRoutes];
 
 const Loading = () => <div className="grid h-screen place-items-center"><Spinner /></div>;
@@ -137,6 +140,7 @@ export function TenantRoutes() {
         <Route path="dashboard" element={<Dashboard />} />
         {CORE_SHELL.map((r) => g(r.path, r.element))}
         {FOOD_SHELL.map((r) => g(r.path, r.element))}
+        {RETAIL_SHELL.map((r) => g(r.path, r.element))}
         {g('/hotel/front-desk', <FrontDesk />)}
         {g('/health/schedule', <Schedule />)}
         {g('/health/patients', <Patients />)}

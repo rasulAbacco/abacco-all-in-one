@@ -18,6 +18,7 @@ describe('shared code parity with the backend', () => {
     expect(read('../../engines/food/modules/bar/utils/bar.rules.js')).toBe(read('../../../../backend/src/engines/food/bar/bar.rules.js'));
     expect(read('../../engines/food/modules/juice/utils/juice.rules.js')).toBe(read('../../../../backend/src/engines/food/juice/juice.rules.js'));
     expect(read('../../engines/food/modules/pickup/utils/pickup.rules.js')).toBe(read('../../../../backend/src/engines/food/pickup/pickup.rules.js'));
+    expect(read('../../engines/retail/modules/trade/utils/trade.rules.js')).toBe(read('../../../../backend/src/engines/retail/trade/trade.rules.js'));
   });
   it('computes the same bill the server will', () => {
     const bill = computeBill({ lines: [{ quantity: 3, unitPriceCents: 400, taxRates: [{ code: 'ST', rate: 5 }] }, { quantity: 2.3, unitPriceCents: 150, taxRates: [{ code: 'ST', rate: 5 }] }, { quantity: 1, unitPriceCents: 300, taxRates: [{ code: 'ST', rate: 5 }] }] });

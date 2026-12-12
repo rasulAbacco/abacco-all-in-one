@@ -154,7 +154,8 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
   - Marketing site: Coffee shop now Live
   - Not built: order-ahead with pickup times, subscriptions, roastery / wholesale beans, bakery case screen, stamp clawback on refunds, category picker for stamp-eligible drinks
   - Known: `offline-sale.mjs` Restaurant takeaway step fails (7/8): the Restaurant POS now sends takeaway to the kitchen first when the Table View is on, and the script still expects "Charge"; Restaurant POS code not changed in this round. Backend lint has 3 older `no-undef` errors in kiosk files
-- [~] Hardware, sports, fruits & veggies — backend + tests; UI via Retail POS + resource screens, not browser-tested per type
+- [x] Hardware store — live 2026-12-10, see the Hardware store section below
+- [~] Sports, fruits & veggies — backend + tests; UI via Retail POS + resource screens, not browser-tested per type
 - [x] Hotel (rooms, availability, reservations, check-in/out, folios, night audit, housekeeping), liquor wholesaler (licence-gated sales, routes, deliveries with proof, excise worksheet) — backend + E2E tests; UI: hotel front desk (booking, check-in/out, folio) + config screens built, not browser-tested
 - [x] Demo seed verified on a fresh database: catalogues for all 10 non-health platforms, hotel rooms, restaurant/pub tables
 - [x] Dental, skin, general clinic, hospital (Health DB): patients (encrypted insurance), providers, fee schedules, appointments (provider/resource clash), encounters, signed notes + addenda, tooth chart/injectables/labs, consent-gated treatment plans, beds/admissions, invoices + idempotent payments, revenue to Main DB without PHI, PHI access log + break-glass — backend + E2E tests (12); UI: patients, chart (notes/sign/addenda, records, break-glass), schedule, beds, billing, PHI log built, not browser-tested
@@ -196,3 +197,13 @@ Resume rule: work top to bottom; never tick without verification. Source of trut
 - [x] Non-INR businesses get tidy local sample prices (`SAMPLE_PRICE_DIVISOR`) instead of being skipped
 - [x] **Rule for every new platform build:** add `prisma/seed/catalog/data/<slug>.seed.js` with 50+ items (and its recipes / stock where the platform uses them). `catalog-seed.test.js` fails for any `launch: 'full'` platform without one
 - [x] Verified: backend 306 tests, frontend 170 tests, frontend lint and build; `npm run db:seed` loads 626 sample items into the 15 demo businesses
+
+## Hardware store platform (2026-12-10)
+- [x] Live: `HARDWARE_STORE` `launch: 'full'` (sign-up, Add business, website Platforms / Industries / timeline / Help / Register); details in docs/modules/hardware-store.md
+- [x] Sell by length or weight: cut / weigh dialog on the shared retail till (quick amounts, decimals, Bridge scale for weight); fractional stock (2.5 m, 0.75 kg)
+- [x] Contractor accounts: `retail.retail_trade_accounts` (trade discount, terms, contact), credit limit + running balance on the core house account; trade price by order hook; standing (near / over limit, overdue by terms); statement with ageing; Trade accounts screen; `retail.trade.manage`
+- [x] Quotes → invoices: `retail.retail_quotes`, draft / sent / accepted / declined / cancelled / expired, re-price to renew, convert at quoted prices to an invoice on account or a held bill for the till (claimed once, Idempotency-Key); Quotes screens with print; `retail.quote.manage`
+- [x] Migration `20261210120000_hardware_store` (2 tables, RLS, no DELETE grant, Retail Pro gets `quotes` + `tradeAccounts`)
+- [x] Sample catalogue 73 items (16 by measure); demo contractor Rivera Construction
+- [x] Verified: backend 315 tests (new `hardware-store.workflow.test.js` 9), frontend 178 tests, frontend lint and build; browser `node e2e/hardware-store.mjs` 6/6 (till cut + weigh, trade price on account, trade accounts + statement, quote → invoice on account, walk-in quote → till), `smoke.mjs` 13/13, `supermarket-pos.mjs` 38/39 (the failing step is the PLU 4087 clash between the demo "Tomatoes" and the sample-catalogue "Tomato", from the sample-menus build)
+- [ ] Not built: offline trade terms, category price tiers, delivery notes, e-mailing quotes / statements, part-converting quotes, stock reservation for accepted quotes

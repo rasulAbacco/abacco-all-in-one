@@ -18,7 +18,7 @@ const liveOf = (eng) => (GROUPS[eng] || []).filter((t) => isLaunched(t.key));
 /**
  * Register (start a free trial). Same AuthContext register() call, fields and rules as before; only the layout is new.
  * The industry tiles pick the first live business type of that industry; the select then picks the exact type.
- * Only live platforms (Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food) can be chosen; the rest are marked coming soon and disabled
+ * Only live platforms (Restaurant, Supermarket, Coffee shop, Pub & bar, Juice center, Fast food, Hardware store) can be chosen; the rest are marked coming soon and disabled
  * (the server refuses them too).
  */
 export function Register() {
@@ -75,7 +75,7 @@ export function Register() {
             </select>
             <MkIcon name="arrow" className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 rotate-90 text-slate-400" />
           </span>
-          <span className="mt-1.5 block text-xs text-slate-400">Live now: Restaurant, Supermarket, Coffee shop, Pub &amp; bar, Juice center and Fast food. Other platforms are coming soon.</span>
+          <span className="mt-1.5 block text-xs text-slate-400">Live now: Restaurant, Supermarket, Coffee shop, Pub &amp; bar, Juice center, Fast food and Hardware store. Other platforms are coming soon.</span>
         </label>
 
         <div className="grid gap-5 sm:grid-cols-2">

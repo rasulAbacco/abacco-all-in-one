@@ -17,7 +17,7 @@ describe('Register page', () => {
     renderPage();
     const select = screen.getByRole('combobox');
     const enabled = [...select.querySelectorAll('option')].filter((o) => !o.disabled).map((o) => o.value).sort();
-    expect(enabled).toEqual(['COFFEE_SHOP', 'FAST_FOOD', 'JUICE_CENTER', 'PUB_BAR', 'RESTAURANT', 'SUPERMARKET']);
+    expect(enabled).toEqual(['COFFEE_SHOP', 'FAST_FOOD', 'HARDWARE_STORE', 'JUICE_CENTER', 'PUB_BAR', 'RESTAURANT', 'SUPERMARKET']);
     expect(select.querySelector('option[value=HOSPITAL]').textContent).toMatch(/coming soon/i);
     const health = screen.getByRole('button', { name: /Healthcare/ });
     expect(health.disabled).toBe(true);

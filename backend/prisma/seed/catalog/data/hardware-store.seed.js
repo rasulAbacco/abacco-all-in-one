@@ -1,6 +1,7 @@
 /**
  * Hardware store starter catalogue (India, generic items, MRP in ₹). Most hardware is GST 18%.
- * Items sold by length (rope, wire, pipe) use unit "m" and can be sold in fractions.
+ * Cut to length (cable, pipe, hose, rope, chain) use unit "m"; loose nails, screws and binding wire use unit "kg".
+ * Both are sold in fractions (2.5 m, 0.75 kg) and take fractional stock off.
  */
 export default {
   key: 'HARDWARE_STORE', slug: 'hardware-store', name: 'Hardware store', prefix: 'HW', engine: 'retail',
@@ -25,6 +26,11 @@ export default {
       ['Wood Screws 1 inch (100 pcs)', 120, { quick: true, stock: 40 }],
       ['Wall Plugs 6 mm (100 pcs)', 80, { stock: 40 }],
       ['Wire Nails 2 inch 1 kg', 110, { stock: 30 }],
+      ['Wire Nails 2 inch (loose, per kg)', 95, { weight: true, stock: 60, quick: true }],
+      ['Wire Nails 3 inch (loose, per kg)', 95, { weight: true, stock: 60 }],
+      ['Concrete Nails 2 inch (per kg)', 160, { weight: true, stock: 25 }],
+      ['Drywall Screws 1 inch (loose, per kg)', 240, { weight: true, stock: 20 }],
+      ['Binding Wire (per kg)', 85, { weight: true, stock: 80 }],
       ['Nut Bolt Set M8 (20 pcs)', 150],
       ['Hinges 4 inch (pair)', 140, { unit: 'pair' }],
       ['Tower Bolt 6 inch', 90],
@@ -41,12 +47,17 @@ export default {
       ['Teflon Tape', 20, { stock: 100 }],
       ['PVC Solvent Cement 100 ml', 90],
       ['Connection Pipe 18 inch', 140],
+      ['GI Pipe 1/2 inch (per m)', 210, { unit: 'm', measured: true, stock: 60 }],
     ] },
     { name: 'Electrical', color: '#EAB308', items: [
       ['LED Bulb 9 W', 90, { quick: true, stock: 60 }],
       ['LED Tube Light 20 W', 350],
       ['Copper Wire 1.5 sq mm (90 m coil)', 1650, { stock: 10 }],
       ['Copper Wire 2.5 sq mm (90 m coil)', 2600, { stock: 10 }],
+      ['Copper Wire 1.5 sq mm (per m)', 21, { unit: 'm', measured: true, stock: 450, quick: true }],
+      ['Copper Wire 2.5 sq mm (per m)', 33, { unit: 'm', measured: true, stock: 450 }],
+      ['Flexible Cable 3 Core 1 sq mm (per m)', 48, { unit: 'm', measured: true, stock: 200 }],
+      ['PVC Conduit Pipe 20 mm (per m)', 28, { unit: 'm', measured: true, stock: 300 }],
       ['Modular Switch 6 A', 45, { stock: 100 }],
       ['Socket 6 A 3-pin', 90, { stock: 60 }],
       ['MCB 32 A Single Pole', 260],
@@ -79,6 +90,8 @@ export default {
       ['Garden Trowel', 150],
       ['Pruning Shear', 350],
       ['Nylon Rope 8 mm (per m)', 12, { unit: 'm', measured: true, stock: 300 }],
+      ['Galvanised Chain 6 mm (per m)', 140, { unit: 'm', measured: true, stock: 50 }],
+      ['Shade Net 50% (per m)', 65, { unit: 'm', measured: true, stock: 100 }],
       ['Plastic Bucket 20 L', 250],
     ] },
   ],

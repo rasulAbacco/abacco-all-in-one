@@ -13,7 +13,8 @@ const STAGES = [
   { icon: 'pub', title: 'Pub & bar live', status: 'live', text: 'Bar till with tabs and limits, happy hours that price themselves, and bottles and kegs counted by the pour.' },
   { icon: 'juice', title: 'Juice center live', status: 'live', text: 'Juice counter with recipes by weight per size, fruit stock with use-by dates, waste by reason and combo deals.' },
   { icon: 'fastfood', title: 'Fast food live', status: 'live', text: 'Quick-service counter and kiosk with meal deals, a split kitchen display and a pickup screen that calls numbers out loud.' },
-  { icon: 'store', title: 'More retail', status: 'in-development', text: 'Hardware, sports and fruits & veggies on the same retail engine.' },
+  { icon: 'hardware', title: 'Hardware store live', status: 'live', text: 'Trade counter till: cut-to-length and loose items, contractor accounts with credit limits, and quotes that become invoices.' },
+  { icon: 'store', title: 'More retail', status: 'in-development', text: 'Sports and fruits & veggies on the same retail engine.' },
   { icon: 'hotel', title: 'Hospitality & wholesale', status: 'coming-soon', text: 'Hotel front desk and folios; licence-checked liquor wholesale with routes.' },
   { icon: 'clinic', title: 'Healthcare', status: 'coming-soon', text: 'Clinics and hospitals with patient data in a separate, encrypted health database.' },
 ];

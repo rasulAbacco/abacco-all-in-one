@@ -32,6 +32,13 @@ export async function recordCustomerVisit(tx, ctx, customerId, spentCents) {
   await tx.customer.update({ where: { id: customerId }, data: { totalSpentCents: { increment: spentCents }, visits: { increment: 1 }, lastVisitAt: new Date() } });
 }
 
+/** Public API: create (no id) or update a customer inside an open transaction (e.g. a contractor's trade account). */
+export async function saveCustomerTx(tx, ctx, id, input) {
+  const c = id ? await repo.update(tx, ctx, id, input) : await repo.create(tx, ctx, input);
+  await logChange(tx, ctx, 'customer', c.id, id ? 'update' : 'insert', c);
+  return c;
+}
+
 export const customersService = {
   list: (ctx, { tag, ...q }) => withTenant(ctx, (tx) => repo.list(tx, ctx, { ...q, filters: tag ? { tags: { has: tag } } : {} })),
   lookup: (ctx, phone) => withTenant(ctx, async (tx) => ({ data: await repo.byPhone(tx, ctx, phone) })),

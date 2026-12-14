@@ -1,6 +1,6 @@
 # Rendered by the nginx image entrypoint (envsubst): API_UPSTREAM is the internal API address.
 server {
-  listen 8080;
+  listen ${PORT};
   server_name _;
   root /usr/share/nginx/html;
   server_tokens off;

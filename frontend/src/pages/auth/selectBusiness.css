@@ -45,3 +45,8 @@
 /* Camera move inside a shared 3D model (e.g. from the dining room to the bar). */
 .sb-camera { transition: transform 1.1s cubic-bezier(.2,.7,.2,1), transform-origin 1.1s cubic-bezier(.2,.7,.2,1); }
 @media (prefers-reduced-motion: reduce) { .sb-camera { transition: none !important; } }
+.sb-list { scrollbar-width: thin; scrollbar-color: rgb(100 116 139 / .35) transparent; scrollbar-gutter: stable; }
+.pos-dark .sb-list { scrollbar-color: rgb(255 255 255 / .18) transparent; }
+@media (min-width: 1024px) {
+  .sb-list { mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 18px), transparent); }
+}

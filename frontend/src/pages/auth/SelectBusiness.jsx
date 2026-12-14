@@ -114,7 +114,7 @@ function PreviewStage({ business, models, opening, offline, onOpen }) {
   const look = businessLook(business);
   const { ref, handlers } = useTilt({ max: 7 });
   return (
-    <div data-testid="business-preview" className="relative flex h-full min-h-[600px] flex-col overflow-hidden rounded-[2rem] bg-[#0A1A3F] text-white shadow-[0_40px_80px_-40px_rgba(10,26,63,.6)] dark:border dark:border-white/[.06] dark:bg-[#0B1430]">
+    <div data-testid="business-preview" className="relative flex h-full min-h-[600px] flex-col overflow-hidden rounded-[2rem] lg:min-h-0 bg-[#0A1A3F] text-white shadow-[0_40px_80px_-40px_rgba(10,26,63,.6)] dark:border dark:border-white/[.06] dark:bg-[#0B1430]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_45%_at_80%_0%,rgba(47,91,234,.55),transparent),radial-gradient(40%_35%_at_0%_100%,rgba(197,204,216,.14),transparent)]" />
       <div className="mk-gridbg-light" />
       <div className="pointer-events-none absolute inset-x-0 top-[22%] h-[60%] transition-[background] duration-700" style={{ background: `radial-gradient(45% 50% at 50% 55%, ${look.color}66, transparent 70%)` }} />
@@ -255,11 +255,11 @@ export function SelectBusiness() {
   const firstName = (user?.name || '').split(/\s+/)[0];
 
   return (
-    <div data-testid="select-business" className={`mk-root relative min-h-screen overflow-hidden bg-[#F5F7FB] text-[#0A1A3F] antialiased dark:bg-[#070B17] dark:text-slate-100 ${theme === 'dark' ? 'pos-dark' : 'pos-light'}`}>
+    <div data-testid="select-business" className={`mk-root relative min-h-screen overflow-hidden lg:flex lg:h-screen lg:min-h-[760px] lg:flex-col bg-[#F5F7FB] text-[#0A1A3F] antialiased dark:bg-[#070B17] dark:text-slate-100 ${theme === 'dark' ? 'pos-dark' : 'pos-light'}`}>
       <div className="mk-aurora opacity-70" aria-hidden />
       <div className="mk-gridbg opacity-60" aria-hidden />
 
-      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
+      <header className="relative mx-auto flex w-full max-w-7xl lg:shrink-0 items-center justify-between px-6 py-5 lg:px-10">
         <BrandMark />
         <div className="flex items-center gap-2">
           {user?.name && (
@@ -273,8 +273,8 @@ export function SelectBusiness() {
         </div>
       </header>
 
-      <main className="relative mx-auto grid max-w-7xl grid-cols-1 gap-10 px-6 pb-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:px-10">
-        <section className="flex min-w-0 flex-col justify-center py-4 lg:py-8">
+      <main className="relative mx-auto grid w-full max-w-7xl grid-cols-1 gap-10 px-6 pb-12 lg:min-h-0 lg:flex-1 lg:pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:px-10">
+        <section className="flex min-w-0 flex-col justify-center py-4 lg:min-h-0 lg:py-2">
           <p className="mk-page text-xs font-semibold tracking-[0.2em] text-[#2F5BEA] uppercase dark:text-[#8EA8FF]">{greeting()}{firstName ? `, ${firstName}` : ''}</p>
           <h1 className="mk-page mt-3 text-4xl font-semibold tracking-[-0.035em] sm:text-[2.75rem]" style={{ animationDelay: '60ms' }}>Choose a <span className="mk-accent">business</span></h1>
           <p className="mk-page mt-3 max-w-md text-[15px] leading-relaxed text-slate-500 dark:text-slate-400" style={{ animationDelay: '120ms' }}>
@@ -297,9 +297,9 @@ export function SelectBusiness() {
           {error && <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200">{error}</p>}
 
           {status === 'loading' ? (
-            <ul className="mt-7 space-y-3" aria-busy="true">{[0, 1, 2].map((k) => <li key={k} className="h-[98px] animate-pulse rounded-2xl bg-slate-200/70 dark:bg-white/[.05]" />)}</ul>
+            <ul className="mt-7 space-y-3 lg:min-h-0 lg:overflow-hidden" aria-busy="true">{[0, 1, 2].map((k) => <li key={k} className="h-[98px] animate-pulse rounded-2xl bg-slate-200/70 dark:bg-white/[.05]" />)}</ul>
           ) : (
-            <ul ref={listRef} onKeyDown={onKeyDown} className="mt-7 grid gap-3 md:grid-cols-2 lg:grid-cols-1" aria-label="Your businesses">
+            <ul ref={listRef} onKeyDown={onKeyDown} className="sb-list mt-7 grid gap-3 md:grid-cols-2 lg:-mx-2 lg:min-h-0 lg:grid-cols-1 lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pt-1 lg:pb-3" aria-label="Your businesses">
               {shown.map((b, i) => (
                 <BusinessCard key={b.id} b={b} index={i} active={active?.id === b.id} lastUsed={list.length > 1 && b.id === lastUsedId} opening={opening} onPreview={setActiveId} onOpen={open} />
               ))}
@@ -313,7 +313,7 @@ export function SelectBusiness() {
           )}
         </section>
 
-        <aside className="hidden lg:block lg:sticky lg:top-6 lg:h-[calc(100vh-7.5rem)] lg:self-start">
+        <aside className="hidden lg:block lg:h-full lg:min-h-0">
           {active && <PreviewStage business={active} models={models} opening={opening} offline={offline} onOpen={open} />}
         </aside>
       </main>

@@ -8,6 +8,10 @@ let accessToken = null;
 let businessId = null;
 let refreshing = null;
 const listeners = new Set();
+/** No request may hang forever (e.g. the API proxy is unreachable): the UI must always get an answer. */
+const REFRESH_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 60000;
+const timeoutSignal = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
 export const session = {
   setToken(t) { accessToken = t; },
@@ -31,7 +35,7 @@ export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.n
 
 async function refresh() {
   if (!refreshing) {
-    refreshing = fetch(`${BASE}/api/v1/auth/refresh`, { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'abacco' } })
+    refreshing = fetch(`${BASE}/api/v1/auth/refresh`, { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'abacco' }, signal: timeoutSignal(REFRESH_TIMEOUT_MS) })
       .then(async (r) => {
         if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => ({})));
         const body = await r.json();
@@ -56,7 +60,7 @@ export async function request(method, path, { query, body, idempotent, headers =
   if (idempotent) h['Idempotency-Key'] = typeof idempotent === 'string' ? idempotent : newKey();
   const bid = session.getBusiness();
   if (business && bid) h['X-Business-Id'] = bid;
-  const send = () => fetch(url, { method, credentials: 'include', headers: { ...h, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body) });
+  const send = () => fetch(url, { method, credentials: 'include', headers: { ...h, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body), signal: timeoutSignal(REQUEST_TIMEOUT_MS) });
   let res = await send();
   if (res.status === 401) {
     const err = await res.clone().json().catch(() => ({}));

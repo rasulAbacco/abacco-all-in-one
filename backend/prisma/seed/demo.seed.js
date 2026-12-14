@@ -27,46 +27,63 @@ export async function seedPlatformAdmin(db) {
 }
 
 async function bypass(db, fn) {
-  return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.rls_bypass', 'on', true)`;
-    return fn(tx);
-  }, { timeout: 120000, maxWait: 10000 });
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.rls_bypass', 'on', true)`;
+      return fn(tx);
+    },
+    { timeout: 600000, maxWait: 30000 },
+  );
 }
 
-/** One demo account owning all 14 platforms, with staff per role and sample data per engine. */
+/**
+ * One demo account owning all 14 platforms, with staff per role and sample data per engine.
+ * Each business is provisioned in its own transaction, so a remote database (e.g. Neon over the
+ * internet) never holds one huge transaction open. Re-running resumes: the account, owner and any
+ * business already provisioned are reused, and the sample catalog seeding skips existing items.
+ */
 export async function seedDemo(db, health) {
   registerEngineProvisioning();
-  const existing = await db.user.findUnique({ where: { email: DEMO.ownerEmail } });
-  if (existing) return 'demo already present';
   const ownerHash = await hash(DEMO.ownerPassword, ARGON);
   const staffHash = await hash(DEMO.staffPassword, ARGON);
   const pinHash = await hash(DEMO.pin, ARGON);
-  const created = [];
-  await bypass(db, async (tx) => {
-    const account = await tx.account.create({ data: { name: 'Abacco Demo Holdings', email: DEMO.ownerEmail, country: 'US', currency: 'USD' } });
-    const owner = await tx.user.create({ data: { accountId: account.id, email: DEMO.ownerEmail, name: 'Dana Owner', passwordHash: ownerHash, isOwner: true } });
-    for (const type of Object.values(BUSINESS_TYPES)) {
-      const { business, roles } = await provisionBusiness(tx, { accountId: account.id, ownerUserId: owner.id, type: type.key, name: `Demo ${type.name}`, country: 'US', currency: 'USD', timezone: 'America/New_York', email: `${type.slug}@demo.abacco.test`, planKey: type.engine === 'food' ? 'food-premium' : type.engine === 'retail' ? 'retail-premium' : 'trial' });
-      await tx.userBusinessAccess.update({ where: { userId_businessId: { userId: owner.id, businessId: business.id } }, data: { pinHash } });
-      // One staff user per non-owner role: <role>.<slug>@demo.abacco.test
-      for (const [key, role] of Object.entries(roles)) {
-        if (key === 'OWNER') continue;
-        const u = await tx.user.create({ data: { accountId: account.id, email: `${key.toLowerCase()}.${type.slug}@demo.abacco.test`, name: `${role.name} (${type.name})`, passwordHash: staffHash } });
-        await tx.userBusinessAccess.create({ data: { accountId: account.id, businessId: business.id, userId: u.id, roleId: role.id, pinHash } });
-        await tx.staffProfile.create({ data: { accountId: account.id, businessId: business.id, userId: u.id, name: u.name, email: u.email, position: role.name, hourlyRateCents: 1800 } });
-      }
-      const seeder = DEMO_SEEDERS[type.key];
-      if (seeder) await seeder(tx, { accountId: account.id, businessId: business.id, userId: owner.id, business, health });
-      created.push({ key: type.key, business });
-    }
+
+  const { account, owner } = await bypass(db, async (tx) => {
+    let owner = await tx.user.findUnique({ where: { email: DEMO.ownerEmail } });
+    let account = owner ? await tx.account.findUnique({ where: { id: owner.accountId } }) : null;
+    if (!account) account = await tx.account.create({ data: { name: 'Abacco Demo Holdings', email: DEMO.ownerEmail, country: 'US', currency: 'USD' } });
+    if (!owner) owner = await tx.user.create({ data: { accountId: account.id, email: DEMO.ownerEmail, name: 'Dana Owner', passwordHash: ownerHash, isOwner: true } });
+    return { account, owner };
   });
-  // On top of each engine's demo, the platform's full sample menu / product list (50+ items), one business per transaction.
+
+  const types = Object.values(BUSINESS_TYPES);
+  let added = 0;
   let sampleItems = 0;
-  for (const { key, business } of created) {
-    const data = sampleCatalogFor(key);
-    if (!data) continue;
-    const stats = await bypass(db, (tx) => seedCatalog(tx, business, data));
-    sampleItems += stats.products;
+  for (const [i, type] of types.entries()) {
+    const started = Date.now();
+    const email = `${type.slug}@demo.abacco.test`;
+    let business = await bypass(db, (tx) => tx.business.findFirst({ where: { accountId: account.id, email } }));
+    if (!business) {
+      business = await bypass(db, async (tx) => {
+        const { business, roles } = await provisionBusiness(tx, { accountId: account.id, ownerUserId: owner.id, type: type.key, name: `Demo ${type.name}`, country: 'US', currency: 'USD', timezone: 'America/New_York', email, planKey: type.engine === 'food' ? 'food-premium' : type.engine === 'retail' ? 'retail-premium' : 'trial' });
+        await tx.userBusinessAccess.update({ where: { userId_businessId: { userId: owner.id, businessId: business.id } }, data: { pinHash } });
+        // One staff user per non-owner role: <role>.<slug>@demo.abacco.test
+        for (const [key, role] of Object.entries(roles)) {
+          if (key === 'OWNER') continue;
+          const u = await tx.user.create({ data: { accountId: account.id, email: `${key.toLowerCase()}.${type.slug}@demo.abacco.test`, name: `${role.name} (${type.name})`, passwordHash: staffHash } });
+          await tx.userBusinessAccess.create({ data: { accountId: account.id, businessId: business.id, userId: u.id, roleId: role.id, pinHash } });
+          await tx.staffProfile.create({ data: { accountId: account.id, businessId: business.id, userId: u.id, name: u.name, email: u.email, position: role.name, hourlyRateCents: 1800 } });
+        }
+        const seeder = DEMO_SEEDERS[type.key];
+        if (seeder) await seeder(tx, { accountId: account.id, businessId: business.id, userId: owner.id, business, health });
+        return business;
+      });
+      added += 1;
+    }
+    // The platform's full sample menu / product list (50+ items); skips items that already exist.
+    const data = sampleCatalogFor(type.key);
+    if (data) sampleItems += (await bypass(db, (tx) => seedCatalog(tx, business, data))).products;
+    console.log(`  [${i + 1}/${types.length}] ${type.name} ready (${Math.round((Date.now() - started) / 1000)}s)`);
   }
-  return { businesses: created.length, sampleItems, owner: DEMO.ownerEmail };
+  return { businesses: types.length, added, sampleItems, owner: DEMO.ownerEmail };
 }

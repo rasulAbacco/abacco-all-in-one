@@ -3,8 +3,8 @@ import { api, refreshSession, session } from '../api/client.js';
 import { clearOfflineSession, loadOfflineSession, saveOfflineSession } from '../../offline/db.js';
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-/** A failed refresh only means "no network" when the request never got an answer (fetch TypeError) or the browser is offline. */
-const isNetworkError = (e) => e instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false);
+/** A failed refresh only means "no network" when the request never got an answer (fetch TypeError or timeout) or the browser is offline. */
+const isNetworkError = (e) => e instanceof TypeError || e?.name === 'TimeoutError' || e?.name === 'AbortError' || (typeof navigator !== 'undefined' && navigator.onLine === false);
 
 const AuthCtx = createContext(null);
 

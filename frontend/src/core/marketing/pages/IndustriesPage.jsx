@@ -59,7 +59,7 @@ export function IndustriesPage() {
   return (
     <>
       <PageHero eyebrow="Industries" title="Built around how" accent="your industry works"
-        subtitle={`One secure core, ${INDUSTRIES.length} industries and ${PLATFORM_COUNT} billing platforms. Each shows its real status: Live, In development or Coming soon.`} />
+        subtitle={`One secure core, ${INDUSTRIES.length} industries and ${PLATFORM_COUNT} billing platforms. Each shows its real status: Live, Developing or Coming soon.`} />
       <IndustryNav items={INDUSTRIES} />
       {INDUSTRIES.map((ind, idx) => (
         <Fragment key={ind.key}>

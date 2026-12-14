@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { BUSINESS_TYPES, LAUNCHED_TYPE_KEYS } from '../../shared/config/businessTypes.js';
-import { PLATFORMS, STATUS, platformsByStatus } from './data/platforms.js';
+import { PLATFORMS, PLATFORM_STATUS, STATUS, platformsByStatus } from './data/platforms.js';
 import { PricingPlans } from './components/PricingPlans.jsx';
 import { PlatformCard } from './components/PlatformCard.jsx';
 import { FALLBACK_PLANS } from './hooks/usePublicPlans.js';
@@ -52,7 +52,7 @@ describe('sign-in return address', () => {
 });
 
 describe('industries', () => {
-  it('lists every configured platform once with its real status, and every new platform as coming soon', async () => {
+  it('lists every platform once with a unique id, an emoji and its status from PLATFORM_STATUS', async () => {
     const { industryList } = await import('./data/industries.js');
     const list = industryList();
     expect(list).toHaveLength(19);
@@ -66,7 +66,19 @@ describe('industries', () => {
       expect(hit).toHaveLength(1);
       expect(hit[0].status).toBe(p.status);
     }
-    for (const i of items.filter((x) => !x.to)) expect(i.status).toBe(STATUS.SOON);
+    const ids = items.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const i of items) {
+      expect(i.to).toBe(`/services#${i.id}`);
+      expect(i.emoji).toBeTruthy();
+      expect(i.status).toBe(PLATFORM_STATUS[i.id] || STATUS.SOON);
+    }
+    expect(Object.keys(PLATFORM_STATUS).sort()).toEqual([...ids].sort()); // the status config names every platform
+    for (const i of items) { // full copy for every platform row on /services
+      expect(i.tagline, i.id).toBeTruthy();
+      expect(i.highlights.length, i.id).toBeGreaterThanOrEqual(3);
+      expect(i.modules.length, i.id).toBeGreaterThan(0);
+    }
     for (const ind of list) {
       expect(ind.image).toMatch(/^\/images\/[\w-]+\.png$/);
       expect(ind.needs.length).toBeGreaterThan(0);

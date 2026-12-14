@@ -8,11 +8,14 @@
  * page: IndustryImage falls back to a tinted icon panel, so a new PNG appears as soon as it is dropped in the folder.
  *
  * Platforms: an item with `slug` is one of the 15 configured platforms (shared/config/businessTypes.js) and keeps its
- * real status from platforms.js. An item with only `name` is a future platform: always Coming soon, never sold.
+ * real status from platforms.js. An item with only `name` is a future platform; its id is made from the name and its
+ * status also comes from PLATFORM_STATUS in platforms.js (Coming soon unless set there).
  * Each configured platform appears exactly once. The four engine industries keep their old ids (food, retail, special,
  * health) so existing /industries#<engine> links still work.
  */
-import { PLATFORMS, STATUS } from './platforms.js';
+import { PLATFORMS, STATUS, platformId, statusOf } from './platforms.js';
+import { platformEmoji, platformImage } from './platformMedia.js';
+import { ROADMAP_CORE_MODULES, ROADMAP_COPY } from './roadmapCopy.js';
 
 /** Artwork for the four industry engines (also used by the home page tiles). */
 export const ENGINE_IMAGE = {
@@ -145,13 +148,24 @@ export const INDUSTRIES = [
 
 const RANK = { [STATUS.LIVE]: 0, [STATUS.DEV]: 1, [STATUS.SOON]: 2 };
 
-/** Resolve INDUSTRIES for display: each item gets { name, icon, status, to? } and the industry gets its best status. */
+/**
+ * Resolve INDUSTRIES for display: each item gets { id, name, icon, emoji, image, status, tagline, highlights, modules,
+ * modulesPlanned, to } and the industry gets its best status. Roadmap copy comes from roadmapCopy.js.
+ */
 export function industryList() {
   const bySlug = Object.fromEntries(PLATFORMS.map((x) => [x.slug, x]));
   return INDUSTRIES.map((ind) => {
-    const items = ind.items.map((i) => (i.slug
-      ? { name: bySlug[i.slug].name, icon: bySlug[i.slug].icon, status: bySlug[i.slug].status, to: `/services#${i.slug}` }
-      : { name: i.name, icon: i.icon || ind.icon, status: STATUS.SOON }));
+    const items = ind.items.map((i) => {
+      const id = i.slug || platformId(i.name);
+      const media = { id, emoji: platformEmoji(id), image: platformImage(id), status: statusOf(id), to: `/services#${id}` };
+      if (!i.slug) {
+        const r = ROADMAP_COPY[id] || { tagline: '', highlights: [], modules: [] };
+        const modules = [...new Set([...ROADMAP_CORE_MODULES, ...r.modules])];
+        return { name: i.name, icon: i.icon || ind.icon, tagline: r.tagline, highlights: r.highlights, modules, modulesPlanned: true, ...media };
+      }
+      const c = bySlug[i.slug];
+      return { name: c.name, icon: c.icon, tagline: c.tagline, highlights: c.highlights, modules: c.modules, modulesPlanned: false, ...media };
+    });
     const status = items.reduce((best, i) => (RANK[i.status] < RANK[best] ? i.status : best), STATUS.SOON);
     return { ...ind, items, status };
   });

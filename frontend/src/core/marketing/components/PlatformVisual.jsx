@@ -1,5 +1,5 @@
 /**
- * Big visual for a platform row on /services: its 3D image when assets/platforms/<id>.png exists, otherwise the
+ * Big visual for a platform row on /services: its 3D image when assets/platforms/<id>.webp exists, otherwise the
  * fallback (a product mockup for Restaurant and Supermarket), otherwise its emoji. The model floats over a soft
  * ground shadow: navy in light mode, a warm gold-white light pool in dark mode so it stays visible on the dark page.
  */

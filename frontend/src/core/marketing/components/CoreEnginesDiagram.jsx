@@ -33,7 +33,7 @@ export function CoreEnginesDiagram() {
         ))}
       </div>
       <div className="absolute top-1/2 left-1/2 z-20 w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#13307A]/20 bg-[#0A1A3F] p-4 text-center text-white shadow-[0_30px_60px_-30px_rgba(10,26,63,.9)] dark:border-white/15 dark:bg-gradient-to-b dark:from-[#16295E] dark:to-[#0C1530]">
-        <img src="/brand/abacco-mark.webp" alt="" className="mx-auto h-9 w-auto" />
+        <img src="/brand/abacco-mark.webp" alt="" loading="lazy" className="mx-auto h-9 w-auto" />
         <p className="mt-2 text-sm font-semibold">Abacco Core</p>
         <p className="mt-1 hidden text-[11px] text-blue-100/70 sm:block">Billing · payments · stock · customers · staff · reports · security</p>
       </div>

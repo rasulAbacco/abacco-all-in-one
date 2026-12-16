@@ -1,5 +1,8 @@
 # Platform 3D images
 
+**After adding PNGs, run `npm run images` in the repo root.** It turns them into small `.webp` files and removes the
+large originals (a backup is kept). Name new files as below, with `.png`; they end up as `.webp`.
+
 Drop one image per platform here, named `<platform-id>.png` (for example `restaurant.png`).
 `.webp`, `.jpg` and `.jpeg` work too. The Platforms page (/services) picks the file up by name and shows it
 in place of that platform's emoji; no code change needed. The id list is in `../../data/platforms.js`

@@ -19,7 +19,7 @@ export function BillingDashboard() {
       <AppFrame title="Billing overview">
         <div className="flex">
           <div className="hidden w-[52px] shrink-0 flex-col items-center gap-2.5 bg-[#0A1A3F] py-4 sm:flex">
-            <img src="/brand/abacco-mark.webp" alt="" className="h-7 w-auto" />
+            <img src="/brand/abacco-mark.webp" alt="" loading="lazy" className="h-7 w-auto" />
             {['dashboard', 'receipt', 'pos', 'inventory', 'customers', 'reports'].map((n, i) => (
               <span key={n} className={`grid h-8 w-8 place-items-center rounded-lg ${i === 1 ? 'bg-white/15 text-white' : 'text-white/45'}`}><MkIcon name={n} className="h-4 w-4" /></span>
             ))}

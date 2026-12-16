@@ -6,7 +6,6 @@ import { BUSINESS_TYPES, ENGINES } from '../../shared/config/businessTypes.js';
 import { useShellStore } from '../../store/session.store.js';
 import { BrandMark, ThemeToggle } from '../../layouts/PublicLayout.jsx';
 import { MkIcon } from '../../core/marketing/components/MkIcon.jsx';
-import { webSrc } from '../../core/marketing/components/IndustryImage.jsx';
 import { ENGINE_IMAGE } from '../../core/marketing/data/industries.js';
 import { PLATFORMS } from '../../core/marketing/data/platforms.js';
 import { useTilt } from '../../core/marketing/hooks/useTilt.js';
@@ -21,7 +20,7 @@ import './selectBusiness.css';
  */
 
 /** 3D artwork per platform where a closer match than the engine's exists. */
-const MODEL_BY_SLUG = { hotel: '/images/Hotels-resorts.png', 'liquor-wholesaler': '/images/Hospitality-wholesale.png' };
+const MODEL_BY_SLUG = { hotel: '/images/Hotels-resorts.webp', 'liquor-wholesaler': '/images/Hospitality-wholesale.webp' };
 /**
  * Where to point the "camera" in a shared model: the food model holds a dining room, café, bar and juice counter, so
  * each food platform zooms into its own corner (x% y% of the image). Others look at the whole model.
@@ -50,18 +49,17 @@ export function businessLook(b) {
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A';
 
-/** A 3D model image: compressed WebP first, then the PNG, then a tinted icon tile, so the slot never looks broken. */
+/** A 3D model image: the WebP, or a tinted icon tile if it is missing, so the slot never looks broken. */
 function Model({ src, alt = '', icon, color, className = '', iconClass = 'h-6 w-6' }) {
-  const sources = [webSrc(src), src].filter((x, i, a) => x && a.indexOf(x) === i);
-  const [n, setN] = useState(0);
-  if (n >= sources.length) {
+  const [broken, setBroken] = useState(null);
+  if (!src || broken === src) {
     return (
       <span className={`grid place-items-center ${className}`} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
         <span className="grid h-12 w-12 place-items-center rounded-2xl text-white shadow-lg" style={{ background: `linear-gradient(145deg, ${color}, ${color}bb)` }}><MkIcon name={icon} className={iconClass} /></span>
       </span>
     );
   }
-  return <img key={sources[n]} src={sources[n]} alt={alt} draggable={false} decoding="async" onError={() => setN((x) => x + 1)} className={`object-contain ${className}`} />;
+  return <img key={src} src={src} alt={alt} draggable={false} loading="lazy" decoding="async" onError={() => setBroken(src)} className={`object-contain ${className}`} />;
 }
 
 function BusinessCard({ b, index, active, lastUsed, opening, onPreview, onOpen }) {

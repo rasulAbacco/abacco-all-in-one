@@ -68,3 +68,10 @@ the backend seed (`node scripts/sync-shared.js`; parity test enforces it).
 
 - `/login` (`SignInPage`) and `/register` (`src/pages/auth/Register.jsx`) share `AuthShell` + `AuthShowcase` (`core/marketing/components/AuthShell.jsx`): form on the left, industry artwork on a navy stage on the right (rotates on sign-in; follows the chosen industry on register). Auth logic is unchanged: same `login`, `verifyMfa`, `register` calls, payloads, MFA step and redirects.
 - Industry images: `scripts/optimize-images.py` writes compressed copies to `frontend/public/images/web/<Name>.webp` (1200 px, ~12x smaller). `IndustryImage` loads the .webp first, then the .png, then an icon panel. Run the script after adding or replacing a PNG.
+
+## WebP images (2026-12-16)
+
+- All site artwork is now WebP: `/images/<Name>.webp`, `assets/platforms/<id>.webp`, `assets/home/<slot>.webp`. This replaces the PNG notes above; `frontend/public/images/web/`, `webSrc` and `scripts/optimize-images.py` are gone.
+- After adding a PNG or JPG, run `npm install` once, then `npm run images` in the repo root (`scripts/optimize-images.cjs`; `-- --dry-run` previews). It backs up to `.pre-webp-images-<date-time>.tgz` (gitignored), resizes, converts, updates references and removes the original. Size limits per folder are in `FOLDERS` at the top of the script.
+- The favicon stays PNG because Safari does not reliably show WebP favicons.
+- Images below the fold use `loading="lazy"`; the home hero loads first (`priority` on `HomeArt`).

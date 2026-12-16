@@ -43,10 +43,10 @@ describe('Select business page', () => {
   });
 
   it('matches each platform to its 3D model', () => {
-    expect(businessLook(BUSINESSES[0]).model).toBe('/images/Food-drink.png');
-    expect(businessLook(BUSINESSES[1]).model).toBe('/images/Retail.png');
-    expect(businessLook({ type: 'HOTEL' }).model).toBe('/images/Hotels-resorts.png');
-    expect(businessLook({ type: 'DENTAL_CLINIC' }).model).toBe('/images/Healthcare.png');
+    expect(businessLook(BUSINESSES[0]).model).toBe('/images/Food-drink.webp');
+    expect(businessLook(BUSINESSES[1]).model).toBe('/images/Retail.webp');
+    expect(businessLook({ type: 'HOTEL' }).model).toBe('/images/Hotels-resorts.webp');
+    expect(businessLook({ type: 'DENTAL_CLINIC' }).model).toBe('/images/Healthcare.webp');
     expect(businessLook({ type: 'UNKNOWN', engine: 'nope' }).model).toBeNull();
   });
 

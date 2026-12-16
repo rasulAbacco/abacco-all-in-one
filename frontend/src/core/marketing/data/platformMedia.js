@@ -5,6 +5,7 @@
  *   frontend/src/core/marketing/assets/platforms/
  * Vite picks every file in that folder up by name, so a new image replaces the platform's emoji automatically
  * (instantly in dev, on the next build in production). Until then the emoji below is shown.
+ * Then run `npm run images` in the repo root to turn the PNG into a small .webp.
  */
 const files = import.meta.glob('../assets/platforms/*.{png,webp,jpg,jpeg}', { eager: true, import: 'default' });
 

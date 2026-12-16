@@ -416,7 +416,7 @@ export function KioskPage() {
               <button type="button" key={x.id} aria-current={on ? 'true' : undefined} onClick={() => { setSection(x.id); setQuery(''); }} className={`relative mb-1 flex w-full flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-center transition active:scale-95 ${on ? 'bg-[var(--accent-soft)]' : 'hover:bg-slate-50 dark:hover:bg-white/5'}`}>
                 {on && <span aria-hidden className="absolute left-0 top-1/2 h-10 w-1 -translate-y-1/2 rounded-r-full bg-[var(--accent)]" />}
                 <span className={`grid h-16 w-16 place-items-center overflow-hidden rounded-2xl transition ${on ? 'shadow-lg ring-2 ring-[var(--accent)]' : 'ring-1 ring-slate-900/5 dark:ring-white/10'} ${I ? (on ? 'bg-[var(--accent)]' : 'bg-slate-100 dark:bg-white/10') : ''}`}>
-                  {I ? <I className={`h-7 w-7 ${on ? 'text-white' : 'text-[var(--accent)]'}`} /> : thumb ? <img src={thumb} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="text-3xl">{foodEmoji(x.name)}</span>}
+                  {I ? <I className={`h-7 w-7 ${on ? 'text-white' : 'text-[var(--accent)]'}`} /> : thumb ? <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="text-3xl">{foodEmoji(x.name)}</span>}
                 </span>
                 <span className={`line-clamp-2 text-[13px] font-bold leading-tight ${on ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{x.name}</span>
               </button>

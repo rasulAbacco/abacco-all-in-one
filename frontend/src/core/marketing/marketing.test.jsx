@@ -80,7 +80,7 @@ describe('industries', () => {
       expect(i.modules.length, i.id).toBeGreaterThan(0);
     }
     for (const ind of list) {
-      expect(ind.image).toMatch(/^\/images\/[\w-]+\.png$/);
+      expect(ind.image).toMatch(/^\/images\/[\w-]+\.webp$/);
       expect(ind.needs.length).toBeGreaterThan(0);
     }
     expect(names).toEqual(expect.arrayContaining(['pharmacy', 'school management', 'auto garage', 'barber shop', 'software reseller', 'fast food']));
@@ -88,10 +88,8 @@ describe('industries', () => {
   it('falls back to an icon panel when an industry image is missing', async () => {
     const { fireEvent } = await import('@testing-library/react');
     const { IndustryImage } = await import('./components/IndustryImage.jsx');
-    const { container } = render(<IndustryImage src="/images/Missing.png" alt="Courier" icon="parcel" tint={{ from: '#000', to: '#111' }} />);
-    expect(container.querySelector('img').getAttribute('src')).toBe('/images/web/Missing.webp');
-    fireEvent.error(container.querySelector('img'));
-    expect(container.querySelector('img').getAttribute('src')).toBe('/images/Missing.png');
+    const { container } = render(<IndustryImage src="/images/Missing.webp" alt="Courier" icon="parcel" tint={{ from: '#000', to: '#111' }} />);
+    expect(container.querySelector('img').getAttribute('src')).toBe('/images/Missing.webp');
     fireEvent.error(container.querySelector('img'));
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByRole('img', { name: 'Courier' })).toBeTruthy();

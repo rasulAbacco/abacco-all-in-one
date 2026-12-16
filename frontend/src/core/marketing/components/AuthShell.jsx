@@ -4,7 +4,6 @@ import { BrandMark, ThemeToggle } from '../../../layouts/PublicLayout.jsx';
 import { useShellStore } from '../../../store/session.store.js';
 import { COMPANY } from '../data/company.js';
 import { INDUSTRIES } from '../data/industries.js';
-import { webSrc } from './IndustryImage.jsx';
 import { MkIcon } from './MkIcon.jsx';
 import '../marketing.css';
 
@@ -46,8 +45,7 @@ export function AuthShowcase({ pinned, eyebrow = 'One platform · every industry
           <div className="absolute inset-0 grid place-items-center">
             <div className="relative aspect-[16/9] w-full max-w-[640px]">
               {list.map((ind, k) => (k === idx || k === (idx + 1) % list.length) && (
-                <img key={ind.key} src={webSrc(ind.image)} alt={k === idx ? `${ind.title} illustration` : ''} aria-hidden={k !== idx}
-                  onError={(e) => { if (!e.currentTarget.dataset.png) { e.currentTarget.dataset.png = '1'; e.currentTarget.src = ind.image; } }}
+                <img key={ind.key} src={ind.image} loading="lazy" decoding="async" alt={k === idx ? `${ind.title} illustration` : ''} aria-hidden={k !== idx}
                   className={`absolute inset-0 h-full w-full object-contain drop-shadow-[0_40px_50px_rgba(0,0,0,.45)] transition-all duration-1000 ${k === idx ? 'mk-float scale-100 opacity-100' : 'scale-95 opacity-0'}`} />
               ))}
             </div>

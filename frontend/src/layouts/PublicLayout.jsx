@@ -67,31 +67,31 @@ function Header() {
     return () => window.removeEventListener('scroll', on);
   }, []);
   const signedIn = status === 'ready';
-  const link = ({ isActive }) => `mk-navlink px-3 py-2 text-[14px] font-medium transition ${isActive ? 'text-[#0A1A3F] dark:text-white' : 'text-slate-500 hover:text-[#0A1A3F] dark:text-[#A3ADC2] dark:hover:text-white'}`;
+  const link = ({ isActive }) => `mk-navlink px-1.5 py-2 text-[13.5px] font-medium whitespace-nowrap transition xl:px-3 xl:text-[14px] ${isActive ? 'text-[#0A1A3F] dark:text-white' : 'text-slate-500 hover:text-[#0A1A3F] dark:text-[#A3ADC2] dark:hover:text-white'}`;
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-all ${scrolled || open ? 'border-b border-[#DDE2EA]/80 bg-white/85 backdrop-blur-xl dark:border-white/[.07] dark:bg-[#070B17]/85' : 'border-b border-transparent bg-transparent'}`}>
       <div className={`${mk.container} flex h-[72px] items-center justify-between gap-4`}>
         <BrandMark />
-        <nav aria-label="Main" className="hidden items-center xl:flex">
+        <nav aria-label="Main" className="hidden min-w-0 items-center lg:flex">
           {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={link}>{n.label}</NavLink>)}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           {signedIn ? (
-            <Link to="/dashboard" className={`${mk.btnPrimary} hidden !px-4 !py-2 sm:inline-flex`}><MkIcon name="dashboard" className="h-4 w-4" />Open dashboard</Link>
+            <Link to="/dashboard" className={`${mk.btnPrimary} !px-4 !py-2 whitespace-nowrap max-sm:!hidden`}><MkIcon name="dashboard" className="h-4 w-4" />Open dashboard</Link>
           ) : (
             <>
               <Link to="/login" className="hidden rounded-lg px-3.5 py-2 text-sm font-semibold text-[#0A1A3F] transition hover:bg-[#EEF1F6] sm:inline-flex dark:text-white dark:hover:bg-white/10">Sign in</Link>
-              <Link to="/register" className={`${mk.btnPrimary} hidden !px-4 !py-2 md:inline-flex`}>Start free trial</Link>
+              <Link to="/register" className={`${mk.btnPrimary} !px-4 !py-2 whitespace-nowrap max-md:!hidden`}>Start free trial</Link>
             </>
           )}
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border border-[#DDE2EA] text-slate-700 xl:hidden dark:border-white/10 dark:text-white" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mk-mobile-nav" onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border border-[#DDE2EA] text-slate-700 lg:hidden dark:border-white/10 dark:text-white" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mk-mobile-nav" onClick={() => setOpen((o) => !o)}>
             <MkIcon name={open ? 'close' : 'menu'} />
           </button>
         </div>
       </div>
       {open && (
-        <nav id="mk-mobile-nav" aria-label="Mobile" className="border-t border-slate-200/70 px-5 pt-3 pb-6 xl:hidden dark:border-white/10">
+        <nav id="mk-mobile-nav" aria-label="Mobile" className="border-t border-slate-200/70 px-5 pt-3 pb-6 lg:hidden dark:border-white/10">
           <div className="grid gap-1">
             {PUBLIC_NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `rounded-lg px-4 py-3 text-base font-medium ${isActive ? 'bg-[#EEF1F6] text-[#0A1A3F] dark:bg-white/10 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>{n.label}</NavLink>)}
           </div>

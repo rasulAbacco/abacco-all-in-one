@@ -24,7 +24,7 @@ function IndustrySection({ ind, idx }) {
   const allSoon = ind.items.every((i) => i.status === STATUS.SOON);
   return (
     <section id={ind.key} className={`scroll-mt-[136px] ${idx % 2 ? mk.sectionAlt : mk.section}`} aria-labelledby={`ind-${ind.key}`}>
-      <div className={`${mk.container} grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]`}>
+      <div className={`${mk.container} grid items-center gap-10 lg:max-w-[1320px] lg:gap-12 ${idx % 2 ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}`}>
         <Reveal className={idx % 2 ? 'lg:order-2' : ''}>
           <div className="flex items-center gap-3"><span className="font-mono text-sm font-semibold tracking-wider text-slate-400" aria-hidden>{num(idx)}</span><StatusBadge status={ind.status} /></div>
           <h2 id={`ind-${ind.key}`} className={`${mk.h2} mt-5`}>{ind.title}</h2>

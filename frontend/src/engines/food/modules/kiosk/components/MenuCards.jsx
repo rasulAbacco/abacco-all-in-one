@@ -56,7 +56,7 @@ export function OfferCards({ offers, products, currency, onPick, layout = 'kiosk
       {cards.map((o) => (
         <div key={o.id} className={`relative shrink-0 snap-start overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-5 text-white shadow-[0_20px_40px_-15px_rgba(225,29,72,0.6)] ${layout === 'kiosk' ? 'ko-fade-up' : 'w-[85%]'}`}>
           {layout === 'kiosk' && o.items.some((p) => p.imageUrl) && (
-            <img aria-hidden src={o.items.find((p) => p.imageUrl).imageUrl} alt="" className="ko-float pointer-events-none absolute -right-8 -top-6 h-36 w-36 rounded-full object-cover opacity-90 shadow-2xl ring-8 ring-white/20" />
+            <img aria-hidden src={o.items.find((p) => p.imageUrl).imageUrl} alt="" loading="lazy" className="ko-float pointer-events-none absolute -right-8 -top-6 h-36 w-36 rounded-full object-cover opacity-90 shadow-2xl ring-8 ring-white/20" />
           )}
           <p className="relative text-xs font-bold uppercase tracking-widest text-white/80">Deal</p>
           <p className={`relative max-w-[75%] ${layout === 'kiosk' ? 'text-3xl' : 'text-2xl'} font-black leading-tight`}>{o.label}</p>

@@ -58,7 +58,7 @@ export function WhyChooseUsPage() {
         <div className={mk.container}>
           <SectionHeading eyebrow="The difference" title="Abacco vs." accent="patchwork tools" />
           <Reveal className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-[#DDE2EA] bg-white dark:border-white/10 dark:bg-[#0E1628]">
-            <div className="grid grid-cols-2 border-b border-[#E6EAF0] text-sm font-semibold dark:border-white/[.06]"><p className="flex items-center gap-2 px-6 py-4 text-[#0A1A3F] dark:text-white"><img src="/brand/abacco-mark.webp" alt="" className="h-5 w-auto" />With Abacco</p><p className="border-l border-[#E6EAF0] px-6 py-4 text-slate-400 dark:border-white/[.06]">Without</p></div>
+            <div className="grid grid-cols-2 border-b border-[#E6EAF0] text-sm font-semibold dark:border-white/[.06]"><p className="flex items-center gap-2 px-6 py-4 text-[#0A1A3F] dark:text-white"><img src="/brand/abacco-mark.webp" alt="" loading="lazy" className="h-5 w-auto" />With Abacco</p><p className="border-l border-[#E6EAF0] px-6 py-4 text-slate-400 dark:border-white/[.06]">Without</p></div>
             {COMPARE.map(([a, b], i) => (
               <Reveal key={a} delay={i * 80} className="grid grid-cols-2 border-b border-[#EEF1F6] text-sm last:border-0 dark:border-white/[.04]">
                 <p className="flex gap-3 px-6 py-4 text-[#0A1A3F] dark:text-white"><MkIcon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />{a}</p>

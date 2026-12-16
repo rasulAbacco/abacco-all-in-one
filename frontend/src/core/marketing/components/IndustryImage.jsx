@@ -1,20 +1,15 @@
 import { useState } from 'react';
 import { MkIcon } from './MkIcon.jsx';
 
-const BOX = { lg: 'aspect-[16/10] w-full max-w-xl', sm: 'aspect-[16/9] w-full', thumb: 'aspect-[16/10] w-24 shrink-0 sm:w-28' };
-
-/** Compressed web copy of an industry PNG: /images/Retail.png -> /images/web/Retail.webp (made by scripts/optimize-images.py). */
-export const webSrc = (src) => (src && /^\/images\/[^/]+\.png$/.test(src) ? src.replace(/^\/images\/(.+)\.png$/, '/images/web/$1.webp') : src);
+const BOX = { lg: 'mk-ind-visual aspect-[16/10] w-full', sm: 'aspect-[16/9] w-full', thumb: 'aspect-[16/10] w-24 shrink-0 sm:w-28' };
 
 /**
- * Industry artwork (a transparent PNG from /public/images) floating on a soft tinted glow.
- * Loads the compressed WebP copy first, then the original PNG if no copy exists yet, then a tinted icon panel if the
- * image is missing altogether, so an image slot never looks broken.
+ * Industry artwork (a transparent WebP from /public/images, made by scripts/optimize-images.cjs) floating on a soft
+ * tinted glow. If the file is missing a tinted icon panel takes its place, so an image slot never looks broken.
  */
 export function IndustryImage({ src, alt, icon, tint, size = 'lg' }) {
-  const sources = [webSrc(src), src].filter((x, i, a) => x && a.indexOf(x) === i);
-  const [attempt, setAttempt] = useState(0);
-  const failed = attempt >= sources.length;
+  const [broken, setBroken] = useState(null); // the src that failed, so a new src gets its own try
+  const failed = !src || broken === src;
   const thumb = size === 'thumb';
   const glow = `radial-gradient(60% 55% at 50% 60%, ${tint.from}33, transparent 70%)`;
 
@@ -29,14 +24,14 @@ export function IndustryImage({ src, alt, icon, tint, size = 'lg' }) {
         </div>
       ) : (
         <img
-          key={sources[attempt]}
-          src={sources[attempt]}
+          key={src}
+          src={src}
           alt={alt}
           loading="lazy"
           decoding="async"
           width={1672}
           height={941}
-          onError={() => setAttempt((a) => a + 1)}
+          onError={() => setBroken(src)}
           className={`relative h-full w-full object-contain ${thumb ? 'drop-shadow-[0_12px_16px_rgba(10,26,63,.25)]' : 'drop-shadow-[0_30px_40px_rgba(10,26,63,.28)]'} ${size === 'lg' ? 'mk-float' : ''}`}
         />
       )}

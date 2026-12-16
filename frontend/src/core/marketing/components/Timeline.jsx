@@ -30,14 +30,14 @@ export function Timeline() {
   return (
     <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
       <div>
-        <div className="relative">
-          <div className="absolute top-[19px] right-5 left-5 h-[2px] bg-[#DDE2EA] dark:bg-white/10" />
-          <div className="absolute top-[19px] left-5 h-[2px] bg-gradient-to-r from-[#13307A] to-[#6E8BD8] transition-all dark:from-white dark:to-[#8EA8FF]" style={{ width: `calc((100% - 40px) * ${progress})` }} />
+        <div className="relative [--d:24px] sm:[--d:40px]">
+          <div className="absolute top-[calc(var(--d)/2-1px)] right-[calc(var(--d)/2)] left-[calc(var(--d)/2)] h-[2px] bg-[#DDE2EA] dark:bg-white/10" />
+          <div className="absolute top-[calc(var(--d)/2-1px)] left-[calc(var(--d)/2)] h-[2px] bg-gradient-to-r from-[#13307A] to-[#6E8BD8] transition-all dark:from-white dark:to-[#8EA8FF]" style={{ width: `calc((100% - var(--d)) * ${progress})` }} />
           <div role="tablist" aria-label="Abacco build stages" onKeyDown={onKey} className="relative flex justify-between">
             {STAGES.map((x, i) => (
               <button key={x.title} type="button" role="tab" aria-selected={i === active} tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)} title={x.title}
-                className={`grid h-10 w-10 place-items-center rounded-full border-2 transition ${i === active ? 'scale-110 border-[#13307A] bg-[#13307A] text-white shadow-[0_10px_24px_-8px_rgba(19,48,122,.8)] dark:border-white dark:bg-white dark:text-[#0A1A3F]' : x.status === 'live' ? 'border-[#13307A]/60 bg-white text-[#13307A] hover:border-[#13307A] dark:border-white/50 dark:bg-[#0E1628] dark:text-white' : 'border-[#C5CCD8] bg-white text-slate-400 hover:border-slate-400 dark:border-white/15 dark:bg-[#0E1628]'}`}>
-                <MkIcon name={x.icon} className="h-4 w-4" />
+                className={`grid h-6 w-6 place-items-center rounded-full border-2 transition sm:h-10 sm:w-10 ${i === active ? 'scale-110 border-[#13307A] bg-[#13307A] text-white shadow-[0_10px_24px_-8px_rgba(19,48,122,.8)] dark:border-white dark:bg-white dark:text-[#0A1A3F]' : x.status === 'live' ? 'border-[#13307A]/60 bg-white text-[#13307A] hover:border-[#13307A] dark:border-white/50 dark:bg-[#0E1628] dark:text-white' : 'border-[#C5CCD8] bg-white text-slate-400 hover:border-slate-400 dark:border-white/15 dark:bg-[#0E1628]'}`}>
+                <MkIcon name={x.icon} className="h-3 w-3 sm:h-4 sm:w-4" />
               </button>
             ))}
           </div>
